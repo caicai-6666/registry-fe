@@ -1,8 +1,9 @@
 import registryLogoUrl from '../assets/platforms/registry.webp'
 import contractLogoUrl from '../assets/platforms/contract.webp'
+import projectManagementLogoUrl from '../assets/platforms/project-management.webp'
 
 // 与知识沉淀统一入口沿用相同的平台标识和图标资源。
-const PLATFORM_LOGOS = Object.freeze({ registry: registryLogoUrl, 'contract-pheno': contractLogoUrl })
+const PLATFORM_LOGOS = Object.freeze({ registry: registryLogoUrl, 'contract-pheno': contractLogoUrl, 'project-management': projectManagementLogoUrl })
 export function platformLogoUrl(code) {
   return Object.hasOwn(PLATFORM_LOGOS, code) ? PLATFORM_LOGOS[code] : null
 }
