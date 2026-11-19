@@ -9,7 +9,11 @@ import RaisedActionButton from './RaisedActionButton.vue'
 import RefreshButton from './RefreshButton.vue'
 import FileLevelAdjustmentRow from './FileLevelAdjustmentRow.vue'
 import ContentState from './ContentState.vue'
-const props = defineProps({ active: Boolean, platforms: { type: Array, default: () => [] } })
+const props = defineProps({
+  active: Boolean,
+  platforms: { type: Array, default: () => [] },
+  subManagementPlatforms: { type: Array, required: true },
+})
 const catalog = useCatalog(computed(() => props.active))
 const date = ref({ year: null, month: null, day: null }), platform = ref(''), passport = ref(''), appliedPassport = ref('')
 const text = ref({ name: '', summary: '', applicant: '', reviewerText: '' }), appliedText = ref({ ...text.value })
@@ -19,7 +23,10 @@ const { updates, submit } = useFileLevelAdjustments(result => {
   catalog.applyFileLevel(result.resourceId, result.fileLevel)
 })
 const updating = computed(() => Object.values(updates).some(update => update.pending))
-const platformOptions = computed(() => [{ value: '', label: '全部平台' }, ...props.platforms.map(item => ({ value: item.code, label: item.name }))])
+const platformOptions = computed(() => [{ value: '', label: '全部平台' }, ...props.subManagementPlatforms.map(item => ({ value: item.code, label: item.name }))])
+watch(platformOptions, options => {
+  if (!options.some(option => option.value === platform.value)) platform.value = ''
+})
 const years = computed(() => catalogYears(catalog.files.value))
 const suggestions = computed(() => Object.fromEntries(['name', 'applicant', 'reviewerText'].map(field => [field, catalogTextSuggestions(catalog.files.value, field, text.value[field])])))
 const passportSuggestions = computed(() => catalogPassportSuggestions(catalog.files.value, passport.value))

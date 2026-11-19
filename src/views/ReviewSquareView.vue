@@ -64,7 +64,7 @@ const reviewLabel = computed(() => reviewKind.value === 'ingestion' ? '文件入
   <section ref="pageRoot" class="workspace-route-panel" :inert="!active" :aria-hidden="!active">
     <section :class="{ 'is-level-adjustment': reviewKind === 'file-level' }" class="review-square" aria-label="审核广场">
       <ReviewTypeNavigation v-model="reviewKind" :active="active" />
-      <FileLevelAdjustmentPanel v-show="reviewKind === 'file-level'" :active="active && reviewKind === 'file-level'" :platforms="platformSnapshot.platforms" />
+      <FileLevelAdjustmentPanel v-show="reviewKind === 'file-level'" :active="active && reviewKind === 'file-level'" :platforms="platformSnapshot.platforms" :sub-management-platforms="platformSnapshot.subManagementPlatforms" />
       <section v-show="reviewKind !== 'file-level'" class="review-square__list" :aria-label="`${reviewLabel}申请列表`">
         <header class="review-square__header"><h2>申请列表</h2><RefreshButton class="review-square__refresh" :label="reviewKind === 'ingestion' ? '刷新入库申请' : '刷新删除申请'" :loading="loading" :disabled="submitting || recommendationsPending || !detailVisible" :active="active" @refresh="load" /></header>
         <Transition name="review-square-content" mode="out-in" @before-leave="element => { element.inert = true }">
