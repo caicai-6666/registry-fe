@@ -2,8 +2,10 @@
 import FileLevelHistoryList from './FileLevelHistoryList.vue'
 import ContentState from './ContentState.vue'
 import RefreshButton from './RefreshButton.vue'
+import OperationToast from './OperationToast.vue'
 import PassportValues from './PassportValues.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useOperationToast } from '../composables/useOperationToast.js'
 import { useReviewHistory } from '../composables/useReviewHistory.js'
 import { fetchMyDeletionHistory, fetchFileLevelHistory } from '../services/reviewHistoryApi.js'
 import { platformDisplayName } from '../models/platform.js'
@@ -13,6 +15,7 @@ const props = defineProps({ open: Boolean, platforms: { type: Array, default: ()
 const emit = defineEmits(['close'])
 const dialogRef = ref(null)
 const kind = ref('ingestion')
+const toast = useOperationToast(() => props.open)
 const sessionActive = computed(() => props.open)
 const histories = {
   ingestion: useReviewHistory(computed(() => props.open && kind.value === 'ingestion'), undefined, { sessionActive }),
@@ -30,6 +33,15 @@ for (const [reviewKind, state] of Object.entries(histories)) {
   watch(state.records, records => { if (!records.some(row => row.id === selectedIds[reviewKind])) selectedIds[reviewKind] = records[0]?.id || '' })
 }
 watch(() => props.open, open => { if (open) kind.value = 'ingestion' }, { flush: 'sync' })
+watch(kind, toast.clear, { flush: 'sync' })
+
+async function refreshHistory() {
+  const currentKind = kind.value
+  const result = await history.value.load()
+  if (!result || !props.open || kind.value !== currentKind) return
+  if (result.ok) toast.show(`${kindLabel.value}已刷新`)
+  else if (result.status !== 401 && result.status !== 403) toast.show(result.error || '审核记录刷新失败，请稍后重试', 'error')
+}
 
 function syncDialog() {
   const dialog = dialogRef.value
@@ -56,6 +68,7 @@ onBeforeUnmount(() => dialogRef.value?.close())
   <Teleport to="body">
     <dialog ref="dialogRef" class="review-log" aria-labelledby="review-history-title" @cancel.prevent="emit('close')" @close="emit('close')" @click="closeOnBackdrop">
       <div class="review-log__shell">
+        <OperationToast :message="toast.message.value" :tone="toast.tone.value" :revision="toast.revision.value" embedded />
         <header class="review-log__header">
           <div><span class="review-log__eyebrow">{{ kind === 'changes' ? '文件等级变更' : '我的审核记录' }}</span><h2 id="review-history-title">审核记录</h2></div>
           <div class="review-log__filters" role="group" aria-label="审核记录类型">
@@ -64,23 +77,23 @@ onBeforeUnmount(() => dialogRef.value?.close())
             <button type="button" :class="{ 'is-active': kind === 'changes' }" :aria-pressed="kind === 'changes'" @click="kind = 'changes'">变更记录</button>
           </div>
           <div class="review-log__actions">
-            <RefreshButton :key="kind" label="刷新审核记录" :loading="history.loading.value" :active="open" @refresh="history.load" />
+            <RefreshButton :key="kind" label="刷新审核记录" :loading="history.loading.value" :active="open" @refresh="refreshHistory" />
             <button type="button" aria-label="关闭审核记录" @click="emit('close')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
           </div>
         </header>
         <Transition name="review-log-content" mode="out-in">
           <div :key="kind" class="review-log__pane" :aria-busy="history.loading.value">
-            <p v-if="history.error.value" class="review-log__error" role="alert">{{ history.error.value }} <button type="button" @click="history.load">重试</button></p>
-            <ContentState v-if="kind === 'changes'" :loading="history.loading.value" :empty="history.loaded.value && !history.error.value && !history.records.value.length" loading-label="正在加载变更记录"><FileLevelHistoryList :records="history.records.value" :platforms="platforms" /></ContentState>
+            <p v-if="history.error.value && !history.loaded.value" class="review-log__error" role="alert">{{ history.error.value }} <button type="button" @click="refreshHistory">重试</button></p>
+            <ContentState v-if="kind === 'changes'" :loading="history.loading.value" :empty="history.loaded.value && !history.records.value.length" loading-label="正在加载变更记录"><FileLevelHistoryList :records="history.records.value" :platforms="platforms" /></ContentState>
             <div v-else class="review-log__body">
               <section class="review-log__list" :aria-label="`${kindLabel}记录列表`">
-                <ContentState :loading="history.loading.value" :empty="history.loaded.value && !history.error.value && !history.records.value.length" loading-label="正在加载审核记录列表">
+                <ContentState :loading="history.loading.value" :empty="history.loaded.value && !history.records.value.length" loading-label="正在加载审核记录列表">
                 <button v-for="record in history.records.value" :key="record.id" type="button" class="review-log__item" :class="{ 'is-selected': selectedId === record.id }" :aria-pressed="selectedId === record.id" @click="selectedId = record.id">
                   <strong>{{ record.name }}</strong><span class="review-log__item-meta">{{ platformDisplayName(platforms, record.sourcePlatform) }}</span><span class="review-log__badge" :class="`is-${record.status}`">{{ statusLabel(record.status) }}</span>
                 </button></ContentState>
               </section>
               <section class="review-log__detail" aria-label="审核记录详情">
-                <ContentState :loading="history.loading.value" :empty="!selected && !history.error.value" detail loading-label="正在加载审核记录详情"><Transition name="review-log-detail" mode="out-in">
+                <ContentState :loading="history.loading.value" :empty="!selected && (history.loaded.value || !history.error.value)" detail loading-label="正在加载审核记录详情"><Transition name="review-log-detail" mode="out-in">
                   <div v-if="selected" :key="selected.id" class="review-log__content">
                     <section class="review-log__block"><h4>文件摘要</h4><p>{{ selected.summary || '暂无摘要' }}</p></section>
                     <section class="review-log__block"><h4>申请信息</h4><dl><div><dt>来源平台</dt><dd>{{ platformDisplayName(platforms, selected.sourcePlatform) }}</dd></div><div><dt>申请人</dt><dd>{{ selected.applicant || '—' }}</dd></div><div><dt>申请时间</dt><dd>{{ formatReviewTime(selected.requestedAt) }}</dd></div></dl></section>
@@ -102,7 +115,7 @@ onBeforeUnmount(() => dialogRef.value?.close())
 <style scoped>
 .review-log { width: min(1080px, calc(100vw - 48px)); max-width: none; max-height: none; height: min(780px, calc(100dvh - 64px)); padding: 0; border: 1px solid #ffffffc9; border-radius: 24px; color: #314b3d; background: #f4f8f5; box-shadow: 0 32px 100px #142b3455; overflow: hidden; }
 .review-log::backdrop { background: #10251d66; backdrop-filter: blur(8px); }
-.review-log__shell { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.review-log__shell { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .review-log__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 23px 28px; border-bottom: 1px solid #526c5d1a; background: linear-gradient(130deg, #fff, #eaf2ed); }
 .review-log__eyebrow { color: #7a9182; font-size: 11px; letter-spacing: .12em; }
 .review-log h2 { margin: 6px 0 0; font-size: 21px; font-weight: 600; }

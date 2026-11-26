@@ -9,10 +9,14 @@ import ReviewApplicationList from '../components/ReviewApplicationList.vue'
 import ReviewApplicationDetail from '../components/ReviewApplicationDetail.vue'
 import RegistryFilePreview from '../components/RegistryFilePreview.vue'
 import RefreshButton from '../components/RefreshButton.vue'
+import OperationToast from '../components/OperationToast.vue'
 import FileLevelAdjustmentPanel from '../components/FileLevelAdjustmentPanel.vue'
 import ReviewTypeNavigation from '../components/ReviewTypeNavigation.vue'
+import { useOperationToast } from '../composables/useOperationToast.js'
 const emit = defineEmits(['initial-ready'])
 const { active, pageRoot } = useWorkspacePage('review-square')
+const toast = useOperationToast(() => active.value)
+const isAuthStatus = status => status === 401 || status === 403
 const previewFile = ref(null)
 function previewApplication(application) {
   previewFile.value = { id: `${reviewKind.value}-${application.id}`, name: application.name, summary: application.summary, ...(reviewKind.value === 'deletion' ? { passport: application.passport, fileLevel: application.fileLevel } : {}), url: `${REGISTRY_API_BASE_PATH}/resource/${reviewKind.value === 'deletion' ? `file/${application.resourceId}` : `ingestion/${application.id}`}` }
@@ -38,8 +42,35 @@ watch([loaded, error, loading], ([loaded, error, loading]) => {
 const passportError = computed(() => state.value.passportError.value)
 const decisions = computed(() => state.value.decisions)
 const recommendationsPending = computed(() => state.value.recommending.value)
-function load() { return state.value.load() }
-function submit(id, input) { return state.value.submit(id, input) }
+async function refreshApplications() {
+  const currentKind = reviewKind.value
+  const reviewState = reviews[currentKind]
+  if (!reviewState) return
+  const result = await reviewState.load()
+  if (!result || reviewKind.value !== currentKind) return
+  if (result.ok) toast.show(currentKind === 'ingestion' ? '入库申请已刷新' : '删除申请已刷新')
+  else if (!isAuthStatus(result.status)) toast.show(result.error || '申请列表刷新失败，请稍后重试', 'error')
+}
+async function submit(id, input) {
+  const currentKind = reviewKind.value
+  const reviewState = reviews[currentKind]
+  if (!reviewState) return
+  const result = await reviewState.submit(id, input)
+  if (!result || reviewKind.value !== currentKind) return
+  if (result.ok) {
+    toast.show(currentKind === 'deletion' ? (result.approved ? '已批准删除申请' : '已拒绝删除申请') : (result.approved ? '已通过入库申请' : '已拒绝入库申请'))
+  } else if (!isAuthStatus(result.status)) {
+    toast.show(result.uncertain ? `${result.error}，请点击“重试原审核决定”` : result.error, 'error')
+  }
+}
+async function regenerateRecommendations(id) {
+  const targetName = reviews.ingestion.applications.value.find(item => item.id === id)?.name || ''
+  const result = await reviews.ingestion.regenerateRecommendations(id)
+  if (!result || reviewKind.value !== 'ingestion') return
+  const prefix = selectedId.value !== id && targetName ? `「${targetName}」` : ''
+  if (result.ok) toast.show(`${prefix}${result.count ? '通行证建议已更新' : '生成完成，本次未返回有效建议'}`)
+  else if (!isAuthStatus(result.status)) toast.show(`${prefix}${result.error}`, 'error')
+}
 const selectedIds = reactive({ ingestion: '', deletion: '' })
 const selectedId = computed({ get: () => selectedIds[reviewKind.value], set: id => { selectedIds[reviewKind.value] = id } })
 watch(applications, rows => { if (!rows.some(row => row.id === selectedId.value)) selectedId.value = rows[0]?.id || '' })
@@ -55,7 +86,7 @@ function finishDetailLeave() {
   detailVisible.value = true
 }
 watch(reviewActive, active => { if (!active) finishDetailLeave() })
-watch(reviewKind, finishDetailLeave, { flush: 'sync' })
+watch(reviewKind, () => { toast.clear(); finishDetailLeave() }, { flush: 'sync' })
 const submitting = computed(() => Object.values(reviews).some(review => Object.values(review.decisions).some(item => item.pending)))
 const reviewLabel = computed(() => reviewKind.value === 'ingestion' ? '文件入库审核' : '文件删除审核')
 </script>
@@ -64,24 +95,27 @@ const reviewLabel = computed(() => reviewKind.value === 'ingestion' ? '文件入
   <section ref="pageRoot" class="workspace-route-panel" :inert="!active" :aria-hidden="!active">
     <section :class="{ 'is-level-adjustment': reviewKind === 'file-level' }" class="review-square" aria-label="审核广场">
       <ReviewTypeNavigation v-model="reviewKind" :active="active" />
-      <FileLevelAdjustmentPanel v-show="reviewKind === 'file-level'" :active="active && reviewKind === 'file-level'" :platforms="platformSnapshot.platforms" :sub-management-platforms="platformSnapshot.subManagementPlatforms" />
+      <FileLevelAdjustmentPanel v-show="reviewKind === 'file-level'" :active="active && reviewKind === 'file-level'" :platforms="platformSnapshot.platforms" :sub-management-platforms="platformSnapshot.subManagementPlatforms" @toast="(message, tone) => toast.show(message, tone)" />
       <section v-show="reviewKind !== 'file-level'" class="review-square__list" :aria-label="`${reviewLabel}申请列表`">
-        <header class="review-square__header"><h2>申请列表</h2><RefreshButton class="review-square__refresh" :label="reviewKind === 'ingestion' ? '刷新入库申请' : '刷新删除申请'" :loading="loading" :disabled="submitting || recommendationsPending || !detailVisible" :active="active" @refresh="load" /></header>
+        <header class="review-square__header"><h2>申请列表</h2><RefreshButton class="review-square__refresh" :label="reviewKind === 'ingestion' ? '刷新入库申请' : '刷新删除申请'" :loading="loading" :disabled="submitting || recommendationsPending || !detailVisible" :active="active" @refresh="refreshApplications" /></header>
         <Transition name="review-square-content" mode="out-in" @before-leave="element => { element.inert = true }">
           <div :key="reviewKind" class="review-square__list-body" :aria-busy="loading">
-            <p v-if="error" class="review-square__status" role="alert">{{ error }}<button type="button" :disabled="loading || submitting || recommendationsPending" @click="load">重试</button></p>
-            <ContentState :loading="loading" :empty="loaded && !error && !applications.length" loading-label="正在加载申请列表"><div class="review-square__list-scroll"><ReviewApplicationList :applications="applications" :recommendations="state.recommendations" :selected-id="selectedId" :platforms="platformSnapshot.platforms" :disabled="submitting || !detailVisible || loading" @select="selectedId = $event" /></div></ContentState>
+            <p v-if="error && !loaded" class="review-square__status" role="alert">{{ error }}<button type="button" :disabled="loading || submitting || recommendationsPending" @click="refreshApplications">重试</button></p>
+            <ContentState :loading="loading" :empty="loaded && !applications.length" loading-label="正在加载申请列表"><div class="review-square__list-scroll"><ReviewApplicationList :applications="applications" :recommendations="state.recommendations" :selected-id="selectedId" :platforms="platformSnapshot.platforms" :disabled="submitting || !detailVisible || loading" @select="selectedId = $event" /></div></ContentState>
           </div>
         </Transition>
       </section>
       <section v-show="reviewKind !== 'file-level'" class="review-square__detail" :aria-label="`${reviewLabel}申请详情`">
         <header class="review-square__header"><h2>申请详情</h2></header>
         <Transition name="review-square-content" mode="out-in" @after-enter="finishDetailLeave" @before-leave="element => { element.inert = true }">
-          <div :key="reviewKind" class="review-square__detail-body"><ContentState :loading="loading" :empty="!selectedApplication && !error" detail loading-label="正在加载申请详情"><Transition name="review-square-detail" @before-leave="element => { element.inert = true }" @before-enter="element => { element.inert = false }" @leave-cancelled="element => { element.inert = false }" @after-leave="finishDetailLeave"><div v-show="detailVisible" class="review-square__detail-content"><ReviewApplicationDetail v-if="displayedApplication" :kind="reviewKind" :application="displayedApplication" :platforms="platformSnapshot.platforms" :active="active" :passport-options="options" :passport-error="passportError" :catalog-refreshing="state.catalogRefreshing.value" :decision="decisions[displayedApplication.id]" :recommendation-state="state.recommendations[displayedApplication.id]" :recommendations-pending="recommendationsPending" @regenerate-recommendations="state.regenerateRecommendations(displayedApplication.id)" :busy="submitting || !detailVisible" @reload-passports="load" @refresh-passports="state.refreshCatalog" @decide="submit(selectedId, $event)" @retry="submit(selectedId)" @preview="previewApplication(displayedApplication)" /></div></Transition></ContentState></div>
+          <div :key="reviewKind" class="review-square__detail-body"><ContentState :loading="loading" :empty="!selectedApplication && (loaded || !error)" detail loading-label="正在加载申请详情"><Transition name="review-square-detail" @before-leave="element => { element.inert = true }" @before-enter="element => { element.inert = false }" @leave-cancelled="element => { element.inert = false }" @after-leave="finishDetailLeave"><div v-show="detailVisible" class="review-square__detail-content"><ReviewApplicationDetail v-if="displayedApplication" :kind="reviewKind" :application="displayedApplication" :platforms="platformSnapshot.platforms" :active="active" :passport-options="options" :passport-error="passportError" :catalog-refreshing="state.catalogRefreshing.value" :decision="decisions[displayedApplication.id]" :recommendation-state="state.recommendations[displayedApplication.id]" :recommendations-pending="recommendationsPending" @regenerate-recommendations="regenerateRecommendations(displayedApplication.id)" :busy="submitting || !detailVisible" @reload-passports="refreshApplications" @refresh-passports="state.refreshCatalog" @decide="submit(selectedId, $event)" @retry="submit(selectedId)" @preview="previewApplication(displayedApplication)" /></div></Transition></ContentState></div>
         </Transition>
       </section>
     </section>
     <RegistryFilePreview :file="previewFile" @close="previewFile = null" />
+    <Teleport to="body">
+      <OperationToast :message="toast.message.value" :tone="toast.tone.value" :revision="toast.revision.value" />
+    </Teleport>
   </section>
 </template>
 

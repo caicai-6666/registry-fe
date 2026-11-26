@@ -14,6 +14,7 @@ const props = defineProps({
   platforms: { type: Array, default: () => [] },
   subManagementPlatforms: { type: Array, required: true },
 })
+const emit = defineEmits(['toast'])
 const catalog = useCatalog(computed(() => props.active))
 const date = ref({ year: null, month: null, day: null }), platform = ref(''), passport = ref(''), appliedPassport = ref('')
 const text = ref({ name: '', summary: '', applicant: '', reviewerText: '' }), appliedText = ref({ ...text.value })
@@ -22,6 +23,18 @@ const { updates, submit } = useFileLevelAdjustments(result => {
   drafts[result.resourceId] = result.fileLevel
   catalog.applyFileLevel(result.resourceId, result.fileLevel)
 })
+async function refreshCatalog() {
+  const result = await catalog.load()
+  if (!result || !props.active) return
+  if (result.ok) emit('toast', '文件列表已刷新', 'success')
+  else if (result.status !== 401 && result.status !== 403) emit('toast', result.error || '文件列表刷新失败，请稍后重试', 'error')
+}
+async function submitLevel(file) {
+  const result = await submit(file.id, drafts[file.id])
+  if (!result || !props.active) return
+  if (result.ok) emit('toast', `文件等级已更新为 ${result.fileLevel}`, 'success')
+  else if (result.status !== 401 && result.status !== 403) emit('toast', result.error || '文件等级更新失败，请稍后重试', 'error')
+}
 const updating = computed(() => Object.values(updates).some(update => update.pending))
 const platformOptions = computed(() => [{ value: '', label: '全部平台' }, ...props.subManagementPlatforms.map(item => ({ value: item.code, label: item.name }))])
 watch(platformOptions, options => {
@@ -57,10 +70,10 @@ function reset() {
       </div>
     </section>
     <section class="level-adjustment__results" aria-label="文件等级筛选结果" :aria-busy="catalog.loading.value">
-      <header><h2>筛选结果<span>{{ files.length }}</span></h2><RefreshButton label="刷新文件列表" :active="active" :loading="catalog.loading.value" :disabled="updating" @refresh="catalog.load" /></header>
-      <p v-if="catalog.error.value" class="level-adjustment__error" role="alert">{{ catalog.error.value }}<button type="button" :disabled="updating" @click="catalog.load">重试</button></p>
-      <ContentState :loading="catalog.loading.value" :empty="catalog.loaded.value && !catalog.error.value && !files.length" loading-label="正在加载文件列表"><div class="level-adjustment__scroll">
-        <TransitionGroup name="level-result" tag="div"><FileLevelAdjustmentRow v-for="file in files" :key="file.id" :model-value="drafts[file.id]" @update:model-value="setDraft(file.id, $event)" :file="file" :platforms="platforms" :active="active" :update="updates[file.id]" :refreshing="catalog.loading.value" @submit="submit(file.id, drafts[file.id])" /></TransitionGroup>
+      <header><h2>筛选结果<span>{{ files.length }}</span></h2><RefreshButton label="刷新文件列表" :active="active" :loading="catalog.loading.value" :disabled="updating" @refresh="refreshCatalog" /></header>
+      <p v-if="catalog.error.value && !catalog.loaded.value" class="level-adjustment__error" role="alert">{{ catalog.error.value }}<button type="button" :disabled="updating" @click="refreshCatalog">重试</button></p>
+      <ContentState :loading="catalog.loading.value" :empty="catalog.loaded.value && !files.length" loading-label="正在加载文件列表"><div class="level-adjustment__scroll">
+        <TransitionGroup name="level-result" tag="div"><FileLevelAdjustmentRow v-for="file in files" :key="file.id" :model-value="drafts[file.id]" @update:model-value="setDraft(file.id, $event)" :file="file" :platforms="platforms" :active="active" :update="updates[file.id]" :refreshing="catalog.loading.value" @submit="submitLevel(file)" /></TransitionGroup>
       </div></ContentState>
     </section>
   </div>

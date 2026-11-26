@@ -16,18 +16,21 @@ export function usePersonnelDirectory(active) {
   }
   async function load() {
     syncCredential()
-    if (!active.value || document.visibilityState === 'hidden' || controller) return
+    if (!active.value || document.visibilityState === 'hidden' || controller) return null
     const current = new AbortController(), token = cachedToken
     controller = current; loading.value = true; error.value = ''
     try {
       const [users, units] = await Promise.all([fetchPersonnel({ signal: current.signal }), fetchDepartments({ signal: current.signal })])
-      if (getAccessToken() !== token) { syncCredential(); return }
-      if (controller !== current) return
+      if (getAccessToken() !== token) { syncCredential(); return null }
+      if (controller !== current) return null
       records.value = users; departments.value = units; loaded.value = true; fresh = true
+      return { ok: true }
     } catch (cause) {
-      if (getAccessToken() !== token) { syncCredential(); return }
-      if (controller === current && cause.name !== 'AbortError') error.value = cause.message || '人员目录加载失败，请重试'
+      if (getAccessToken() !== token) { syncCredential(); return null }
+      const failed = controller === current && cause.name !== 'AbortError'
+      if (failed) error.value = cause.message || '人员目录加载失败，请重试'
       current.abort()
+      return failed ? { ok: false, error: error.value, status: cause.status ?? 0 } : null
     } finally { if (controller === current) { controller = null; loading.value = false } }
   }
   function sync() {

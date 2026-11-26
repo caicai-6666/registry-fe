@@ -21,20 +21,25 @@ export function useCatalog(active) {
   }
   async function load() {
     syncCredential()
-    if (!active.value || document.visibilityState === 'hidden' || controller) return
+    if (!active.value || document.visibilityState === 'hidden' || controller) return null
     const current = new AbortController(), token = cachedToken
     controller = current
     loading.value = true
     error.value = ''
     try {
       const result = await fetchCatalog({ signal: current.signal })
-      if (getAccessToken() !== token) { syncCredential(); return }
-      if (controller !== current) return
+      if (getAccessToken() !== token) { syncCredential(); return null }
+      if (controller !== current) return null
       files.value = result
       loaded.value = true
+      return { ok: true }
     } catch (cause) {
-      if (getAccessToken() !== token) { syncCredential(); return }
-      if (controller === current && cause.name !== 'AbortError') error.value = cause.message || '文件目录加载失败，请重试'
+      if (getAccessToken() !== token) { syncCredential(); return null }
+      if (controller === current && cause.name !== 'AbortError') {
+        error.value = cause.message || '文件目录加载失败，请重试'
+        return { ok: false, error: error.value, status: cause.status ?? 0 }
+      }
+      return null
     } finally {
       if (controller === current) { controller = null; loading.value = false }
     }
@@ -45,7 +50,11 @@ export function useCatalog(active) {
     files.value = Object.freeze(files.value.map(file => file.id === id ? Object.freeze({ ...file, fileLevel }) : file))
   }
   async function refresh() {
-    await Promise.all([load(), personnel.load()])
+    const [catalogResult, personnelResult] = await Promise.all([load(), personnel.load()])
+    if (!catalogResult) return null
+    if (!catalogResult.ok) return catalogResult
+    if (personnelResult && !personnelResult.ok) return { ok: false, error: `审核人姓名更新失败：${personnelResult.error}`, status: personnelResult.status }
+    return { ok: true }
   }
   function sync() {
     syncCredential()

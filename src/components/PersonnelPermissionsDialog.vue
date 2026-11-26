@@ -4,7 +4,7 @@ import { platformLogoUrl } from '../config/platformAppearance.js'
 import DecisionConfirmButton from './DecisionConfirmButton.vue'
 import { createPersonnelPermissionDraft, permissionLevelError } from '../models/personnelPermissions.js'
 import { personnelDepartment } from '../models/personnel.js'
-const props = defineProps({ user: { type: Object, default: null }, canSubmit: { type: Boolean, default: true }, notice: { type: String, default: '' }, pending: Boolean, error: { type: String, default: '' } })
+const props = defineProps({ user: { type: Object, default: null }, canSubmit: { type: Boolean, default: true }, conflict: Boolean, notice: { type: String, default: '' }, pending: Boolean })
 const emit = defineEmits(['close', 'update'])
 const dialog = ref(null), draft = ref([])
 const updateButton = ref(null), confirmingUpdate = ref(false)
@@ -48,6 +48,7 @@ onBeforeUnmount(() => { clearTimeout(confirmationTimer); dialog.value?.close() }
   <Teleport to="body">
     <dialog ref="dialog" class="personnel-permissions" aria-labelledby="personnel-permissions-title" @cancel.prevent="close" @click="backdrop">
       <form v-if="user" class="personnel-permissions__shell" @submit.prevent="requestUpdate" :aria-busy="pending">
+        <slot />
         <header class="personnel-permissions__header"><div><span class="personnel-permissions__eyebrow">员工权限</span><h2 id="personnel-permissions-title">{{ user.username }}</h2><p>{{ personnelDepartment(user) }}<span>·</span>{{ user.userid }}</p></div><button class="personnel-permissions__close" type="button" aria-label="关闭员工权限" :disabled="pending" @click="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></header>
         <div class="personnel-permissions__columns"><span>平台访问等级</span><span>平台管理员</span></div>
         <div class="personnel-permissions__body"><article v-for="(row, index) in draft" :key="row.code" class="personnel-permissions__row" :data-platform-code="row.code">
@@ -59,7 +60,7 @@ onBeforeUnmount(() => { clearTimeout(confirmationTimer); dialog.value?.close() }
           </div>
           <label v-if="row.isManagementEntry" class="personnel-permissions__administrator" :title="row.administratorKnown ? undefined : '管理员信息尚未取得'" :class="{ 'is-disabled': pending || !row.administratorKnown }"><input v-model="row.administrator" type="checkbox" :disabled="pending || !row.administratorKnown" :aria-label="`${row.name}平台管理员`" /><span class="personnel-permissions__checkmark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3 8 3 3 7-7" /></svg></span></label>
         </article><p v-if="!draft.length" class="personnel-permissions__empty">暂无平台权限信息</p></div>
-        <footer class="personnel-permissions__footer"><p v-if="error" class="is-invalid" role="alert">{{ error }}</p><p v-else>{{ pending ? '正在保存权限并同步，请稍候' : notice || (!canSubmit || invalid ? '请先补全有效的权限信息' : '修改后点击更新，并再次确认保存') }}</p><DecisionConfirmButton ref="updateButton" raised label="更新" confirm-label="确认更新" loading-label="更新中" loading-aria-label="正在更新员工权限" :confirming="confirmingUpdate" :loading="pending" :disabled="updateDisabled" @activate="submit" /></footer>
+        <footer class="personnel-permissions__footer"><p>{{ pending ? '正在保存权限并同步，请稍候' : conflict ? '权限已变更，请关闭弹窗后重新打开' : notice || (!canSubmit || invalid ? '请先补全有效的权限信息' : '修改后点击更新，并再次确认保存') }}</p><DecisionConfirmButton ref="updateButton" raised label="更新" confirm-label="确认更新" loading-label="更新中" loading-aria-label="正在更新员工权限" :confirming="confirmingUpdate" :loading="pending" :disabled="updateDisabled" @activate="submit" /></footer>
       </form>
     </dialog>
   </Teleport>
@@ -68,7 +69,7 @@ onBeforeUnmount(() => { clearTimeout(confirmationTimer); dialog.value?.close() }
 .personnel-permissions { width: min(760px, calc(100vw - 40px)); max-width: none; max-height: min(780px, calc(100dvh - 64px)); padding: 0; border: 1px solid #ffffffc9; border-radius: 26px; background: #f7faf8f7; color: #496452; box-shadow: 0 30px 110px #18382633; overflow: hidden; }
 .personnel-permissions[open] { animation: personnel-permissions-in .24s ease both; }
 .personnel-permissions::backdrop { background: #263c303d; backdrop-filter: blur(7px); }
-.personnel-permissions__shell { display: flex; flex-direction: column; max-height: min(778px, calc(100dvh - 66px)); }
+.personnel-permissions__shell { position: relative; display: flex; flex-direction: column; max-height: min(778px, calc(100dvh - 66px)); }
 .personnel-permissions__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 28px 32px 24px; }
 .personnel-permissions__eyebrow { color: #8fa296; font-size: 11px; letter-spacing: 2px; }
 .personnel-permissions h2 { margin: 8px 0; color: #344e3e; font-size: 24px; font-weight: 550; overflow-wrap: anywhere; }

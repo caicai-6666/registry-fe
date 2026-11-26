@@ -15,17 +15,22 @@ export function useReviewHistory(active, fetchHistory = fetchMyIngestionHistory,
   }
   async function load() {
     syncCredential()
-    if (!active.value || document.visibilityState === 'hidden' || request) return
+    if (!active.value || document.visibilityState === 'hidden' || request) return null
     const current = new AbortController(), token = cachedToken
     request = current; loading.value = true; error.value = ''
     try {
       const rows = await fetchHistory({ signal: current.signal })
-      if (getAccessToken() !== token) { syncCredential(); return }
-      if (request !== current) return
+      if (getAccessToken() !== token) { syncCredential(); return null }
+      if (request !== current) return null
       records.value = rows; loaded.value = true; fresh = true
+      return { ok: true }
     } catch (cause) {
-      if (getAccessToken() !== token) { syncCredential(); return }
-      if (request === current && cause.name !== 'AbortError') error.value = cause.message || '审核记录读取失败，请重试'
+      if (getAccessToken() !== token) { syncCredential(); return null }
+      if (request === current && cause.name !== 'AbortError') {
+        error.value = cause.message || '审核记录读取失败，请重试'
+        return { ok: false, error: error.value, status: cause.status ?? 0 }
+      }
+      return null
     } finally { if (request === current) { request = null; loading.value = false } }
   }
   function sync() {

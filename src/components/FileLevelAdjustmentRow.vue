@@ -26,7 +26,7 @@ onBeforeUnmount(resetConfirmation)
     <div class="level-row__info"><h3>{{ file.name }}</h3><p>{{ platformDisplayName(platforms, file.sourcePlatform) }}<span>·</span>{{ file.ingestionLabel }}</p></div>
     <div class="level-row__editor">
       <div class="level-row__controls"><input :value="Math.min(100, Math.max(0, Number(level) || 0))" @input="level = $event.target.value" :disabled="locked" type="range" min="0" max="100" step="1" :aria-label="`${file.name}等级滑块`" :style="{ '--progress': `${Math.min(100, Math.max(0, Number(level) || 0))}%` }" /><input v-model="level" :disabled="locked" type="number" min="0" max="100" step="1" placeholder="—" :aria-label="`${file.name}文件等级`" :aria-invalid="!valid" /><DecisionConfirmButton :label="update?.body && !pending ? '重试原更新' : '更新'" confirm-label="确认更新" loading-label="更新中" loading-aria-label="正在更新文件等级" :loading="pending" :confirming="confirming" :disabled="refreshing || (!changed && !update?.body)" @activate="requestUpdate" /></div>
-      <p v-if="level !== '' && !valid" class="level-row__feedback" role="alert">请输入 0–100 的整数等级</p><p v-else-if="update?.error" class="level-row__feedback" role="alert">{{ update.error }}</p><p v-else-if="update?.notice" class="level-row__feedback is-success" role="status">{{ update.notice }}</p>
+      <p v-if="level !== '' && !valid" class="level-row__feedback" role="alert">请输入 0–100 的整数等级</p>
     </div>
   </article>
 </template>
@@ -44,7 +44,6 @@ onBeforeUnmount(resetConfirmation)
 .level-row__controls button { width: 84px; flex: none; height: 33px; border: 1px solid #dce4dc; border-radius: 8px; background: #edf2ed; color: #647c6b; font: inherit; font-size: 12px; cursor: pointer; }
 .level-row__controls button:disabled { opacity: .5; cursor: default; }
 .level-row input:disabled { opacity: .6; cursor: default; }
-.level-row__feedback.is-success { color: #72917a; }
 .level-row input:focus-visible { outline: 2px solid #baa77e; outline-offset: 3px; }
 .level-row__feedback { margin: 9px 0 0; color: #b08860; font-size: 11px; line-height: 1.6; }
 @media(max-width: 760px) { .level-row__editor { max-width: none; } }

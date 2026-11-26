@@ -68,8 +68,6 @@ function decide(approved) {
       <textarea :id="`review-note-${application.id}`" v-model="note" :disabled="locked" :aria-describedby="`review-note-hint-${application.id}`" aria-required="true" required maxlength="10000" rows="3" placeholder="请填写审核意见，通过与拒绝均需填写…"></textarea>
       <div class="ingestion-detail__actions"><button v-if="decision?.body && !decision.pending" type="button" class="ingestion-detail__approve" :disabled="busy" @click="$emit('retry')">重试原审核决定</button><DecisionConfirmButton v-for="action in actions" :key="String(action.approved)" :label="action.label" :confirming="confirming === action.approved" :loading="loadingAction === action.approved" :disabled="action.approved ? !canApprove : !canDecide" :class="action.approved ? 'ingestion-detail__approve' : 'ingestion-detail__reject'" @activate="decide(action.approved)" /></div>
       </div>
-      <p v-if="decision?.error" class="ingestion-detail__error" role="alert">{{ decision.error }}</p>
-      <p v-if="decision?.body && !decision.pending" class="ingestion-detail__feedback">提交结果尚未确认，已保留原审核决定、备注{{ kind === 'ingestion' ? '、通行证及文件等级' : '' }}，请按原请求重试。</p>
     </form>
   </div>
 </template>
@@ -135,8 +133,7 @@ function decide(approved) {
 .ingestion-detail__actions button:focus-visible { outline: 2px solid #9389c7; outline-offset: 2px; }
 .ingestion-detail__approve:hover:not(:disabled) { background: #638e74; }
 .ingestion-detail__reject:hover:not(:disabled) { background: #fbf1f2; }
-.ingestion-detail__feedback, .ingestion-detail__error { margin: 10px 0 0; font-size: 11px; line-height: 1.8; color: #78816f; }
-.ingestion-detail__error { color: #ad6872; }
+.ingestion-detail__error { margin: 10px 0 0; font-size: 11px; line-height: 1.8; color: #ad6872; }
 @media (max-width: 760px) { .ingestion-detail__body { overflow: visible; padding: 20px 18px; } .ingestion-detail__review { padding: 14px 18px 18px; } .ingestion-detail__actions { flex-wrap: wrap; } .ingestion-detail__note-hint { order: 3; flex-basis: 100%; } .ingestion-detail__actions button { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .ingestion-detail__actions button { transition: none; } }
 </style>

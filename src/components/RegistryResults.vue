@@ -42,8 +42,8 @@ function restorePosition(element) {
       <RefreshButton label="刷新文件列表" :loading="loading" :active="active" @refresh="$emit('refresh')" />
     </div>
     <div class="registry-results__body">
-      <div v-if="error" class="registry-results__notice" role="alert"><span>{{ error }}</span><button type="button" @click="$emit('retry')">重试</button></div>
-      <ContentState :loading="loading" :empty="!error && loaded && !files.length" loading-label="正在加载文件列表"><TransitionGroup name="catalog-file" tag="ul" class="registry-results__list" aria-label="文件列表" @before-leave="preserveLeavingPosition" @enter="restorePosition" @leave-cancelled="restorePosition">
+      <div v-if="error && !loaded" class="registry-results__notice" role="alert"><span>{{ error }}</span><button type="button" @click="$emit('retry')">重试</button></div>
+      <ContentState :loading="loading" :empty="loaded && !files.length" loading-label="正在加载文件列表"><TransitionGroup name="catalog-file" tag="ul" class="registry-results__list" aria-label="文件列表" @before-leave="preserveLeavingPosition" @enter="restorePosition" @leave-cancelled="restorePosition">
         <li v-for="entry in timelineEntries" :key="entry.key" :class="entry.kind === 'month' ? 'registry-month' : 'registry-file'">
           <h3 v-if="entry.kind === 'month'" class="registry-month__title">{{ entry.label }}</h3>
           <template v-else>

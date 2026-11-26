@@ -19,22 +19,26 @@ const elapsed = computed(() => {
   <section class="passport-recommendations" aria-label="通行证建议">
     <div class="passport-recommendations__heading">
       <h4>通行证建议</h4>
-      <button type="button" class="passport-recommendations__generate" :disabled="disabled || state?.pending || state?.needsRefresh" :aria-busy="!!state?.pending" @click="$emit('regenerate')">
-        <svg v-if="!state?.pending" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7a6 6 0 1 1-.3 5M4 3v4h4" /></svg>
-        <i v-else class="passport-recommendations__spinner" aria-hidden="true"></i>
-        {{ state?.pending ? '正在生成' : '重新生成建议' }}
+      <button
+        type="button"
+        class="passport-recommendations__generate"
+        :disabled="state?.needsRefresh ? refreshDisabled : disabled || state?.pending"
+        :aria-busy="!!state?.pending"
+        @click="state?.needsRefresh ? $emit('refresh') : $emit('regenerate')"
+      >
+        <i v-if="state?.pending" class="passport-recommendations__spinner" aria-hidden="true"></i>
+        <svg v-else viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7a6 6 0 1 1-.3 5M4 3v4h4" /></svg>
+        {{ state?.needsRefresh ? '刷新申请列表' : state?.pending ? '正在生成' : '重新生成建议' }}
       </button>
     </div>
     <div v-if="state?.pending" class="passport-recommendations__progress">
       <div role="status"><strong>正在生成通行证建议</strong><p>可能需要几分钟，可继续填写审核意见或切换申请。</p></div>
       <span class="passport-recommendations__elapsed">已等待 {{ elapsed }}</span>
     </div>
-    <p v-if="state?.error" class="passport-recommendations__error" role="alert">{{ state.error }} <button v-if="state.needsRefresh" type="button" :disabled="refreshDisabled" @click="$emit('refresh')">刷新申请列表</button></p>
-    <p v-else-if="state?.completed" class="passport-recommendations__success" role="status">{{ items?.length ? '建议已更新，已选通行证保持不变。' : '生成完成，本次未返回有效建议。已选通行证保持不变。' }}</p>
     <div :aria-busy="!!state?.pending">
       <p v-if="state?.pending && items?.length" class="passport-recommendations__hint">上次建议 · 生成完成后更新</p>
       <div v-if="items?.length" class="passport-recommendations__items"><article v-for="(item, index) in items" :key="index"><strong>{{ item.passport }}</strong><p>{{ item.reason }}</p></article></div>
-      <p v-else-if="!state?.pending && !state?.completed" class="passport-recommendations__hint">{{ items === null ? '暂无推荐信息' : '暂无推荐通行证' }}</p>
+      <p v-else-if="!state?.pending" class="passport-recommendations__hint">{{ items === null ? '暂无推荐信息' : '暂无推荐通行证' }}</p>
     </div>
   </section>
 </template>
@@ -56,10 +60,6 @@ const elapsed = computed(() => {
 .passport-recommendations__items article { padding: 14px 16px; border-radius: 12px; border: 1px solid #9d94c52b; background: linear-gradient(120deg, #f0edf780, #eef5f080); }
 .passport-recommendations__items strong { color: #71668e; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
 .passport-recommendations__items p { margin: 5px 0 0; color: #697b6e; font-size: 11px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
-.passport-recommendations__error, .passport-recommendations__success { margin: 10px 0 0; color: #ad6872; font-size: 11px; line-height: 1.8; overflow-wrap: anywhere; }
-.passport-recommendations__error button { padding: 0; border: 0; background: transparent; color: #71618d; font: inherit; cursor: pointer; text-decoration: underline; }
-.passport-recommendations__error button:disabled { opacity: .55; cursor: default; }
-.passport-recommendations__success { color: #61806b; }
 @keyframes recommendations-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .passport-recommendations__spinner { animation: none; } }
 </style>

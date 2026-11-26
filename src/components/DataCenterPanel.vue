@@ -1,9 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useCatalog } from '../composables/useCatalog.js'
+import { useOperationToast } from '../composables/useOperationToast.js'
 import { catalogYears, catalogPassportSuggestions, catalogTextSuggestions, filterCatalogFiles } from '../models/catalogFilters.js'
 import RaisedActionButton from './RaisedActionButton.vue'
 import CatalogFilters from './CatalogFilters.vue'
+import OperationToast from './OperationToast.vue'
 import PlatformOverview from './PlatformOverview.vue'
 import RegistryResults from './RegistryResults.vue'
 
@@ -13,7 +15,14 @@ const props = defineProps({
   selectedPlatformCodes: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['toggle-platform', 'select-all-platforms', 'initial-ready'])
+const toast = useOperationToast(() => props.active)
 const catalog = useCatalog(computed(() => props.active))
+async function refreshCatalog() {
+  const result = await catalog.load()
+  if (!result) return
+  if (result.ok) toast.show('文件列表已刷新')
+  else if (result.status !== 401 && result.status !== 403) toast.show(result.error || '文件列表刷新失败，请稍后重试', 'error')
+}
 const dateFilter = ref({ year: null, month: null, day: null })
 const passportPrefix = ref('')
 const appliedPassportPrefix = ref('')
@@ -49,7 +58,10 @@ watch(years, available => { if (dateFilter.value.year !== null && !available.inc
     </section>
 
     </aside>
-    <RegistryResults class="data-center-panel__results" :active="active" :platforms="platformSnapshot?.platforms || []" :files="filteredFiles" :loading="catalog.loading.value" :loaded="catalog.loaded.value" :error="catalog.error.value" @retry="catalog.load" @refresh="catalog.load" />
+    <RegistryResults class="data-center-panel__results" :active="active" :platforms="platformSnapshot?.platforms || []" :files="filteredFiles" :loading="catalog.loading.value" :loaded="catalog.loaded.value" :error="catalog.error.value" @retry="refreshCatalog" @refresh="refreshCatalog" />
+    <Teleport to="body">
+      <OperationToast :message="toast.message.value" :tone="toast.tone.value" :revision="toast.revision.value" />
+    </Teleport>
   </section>
 </template>
 
