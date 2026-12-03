@@ -85,12 +85,12 @@ function reset() {
 .level-adjustment h2 { margin: 0; color: #354f40; font-size: 15px; font-weight: 600; }
 .level-adjustment h2 span { margin-left: 10px; color: #a3aca5; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .level-adjustment header > button:not(.refresh-button) { font-size: 12px; }
-.level-adjustment__filter-body { padding: 24px 20px; overflow: auto; scrollbar-width: thin; }
+.level-adjustment__filter-body { padding: 24px 20px; overflow: auto; }
 .level-adjustment__platform { margin-bottom: 28px; }
 .level-adjustment__platform :deep(.personnel-select__panel) { max-height: 230px; }
 .level-adjustment__filters :deep(.catalog-filters__time) { flex-direction: column; align-items: stretch; gap: 10px; }
 .level-adjustment__filters :deep(.catalog-filters__label) { flex-basis: auto; }
-.level-adjustment__scroll { flex: 1; min-height: 0; position: relative; padding: 0 24px; overflow: auto; scrollbar-width: thin; }
+.level-adjustment__scroll { flex: 1; min-height: 0; position: relative; padding: 0 24px; overflow: auto; }
 .level-adjustment__error { color: #af8065; padding: 0 22px; font-size: 12px; }
 .level-adjustment__error button { border: 0; background: transparent; color: inherit; cursor: pointer; }
 .level-result-enter-active, .level-result-leave-active, .level-result-move { transition: opacity .25s, transform .32s; }

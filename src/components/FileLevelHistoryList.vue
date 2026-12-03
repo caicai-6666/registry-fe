@@ -45,7 +45,7 @@ defineProps({ records: { type: Array, required: true }, platforms: { type: Array
 .level-history__status.is-prepared { background: #eef0f3; color: #7b8790; }
 .level-history__status.is-local_updated { background: #fbf0de; color: #a37a3e; }
 .level-history__state small { color: #91a095; font-size: 10px; }
-.level-history__note { max-height: 12em; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.85; color: #566d5f; scrollbar-width: thin; }
+.level-history__note { max-height: 12em; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.85; color: #566d5f; }
 .level-history__meta { justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 13px; border-top: 1px solid #668b7017; color: #819286; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
 .level-history__identifiers { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 9px; color: #9aa79f; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
 .level-history-row-enter-active { transition: opacity .28s ease var(--row-delay), transform .34s cubic-bezier(.22, 1, .36, 1) var(--row-delay); }

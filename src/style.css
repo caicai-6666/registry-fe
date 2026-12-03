@@ -11,6 +11,8 @@
 }
 
 * { box-sizing: border-box; }
+*:not([data-keep-scrollbar]) { scrollbar-width: none; }
+*:not([data-keep-scrollbar])::-webkit-scrollbar { display: none; }
 
 html, body, #app {
   width: 100%;

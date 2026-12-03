@@ -88,7 +88,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside))
 .personnel-select__trigger:focus-visible { outline: 2px solid #9ab5a477; outline-offset: 4px; border-radius: 3px; }
 .is-disabled { opacity: .5; }
 .personnel-select__trigger:disabled { cursor: default; }
-.personnel-select__panel { position: absolute; z-index: 12; top: calc(100% + 10px); right: 0; left: 0; max-height: 258px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #e1e9e3; border-radius: 13px; background: #fcfefdFA; box-shadow: 0 14px 36px #314b3a14, 0 3px 9px #314b3a08, inset 0 1px #fff; backdrop-filter: blur(18px); scrollbar-width: thin; scrollbar-color: #c9d6cd transparent; transform-origin: top; }
+.personnel-select__panel { position: absolute; z-index: 12; top: calc(100% + 10px); right: 0; left: 0; max-height: 258px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #e1e9e3; border-radius: 13px; background: #fcfefdFA; box-shadow: 0 14px 36px #314b3a14, 0 3px 9px #314b3a08, inset 0 1px #fff; backdrop-filter: blur(18px); transform-origin: top; }
 .personnel-select__option { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 38px; padding: 9px 11px; border-radius: 8px; color: #667b6e; font-size: 12px; line-height: 1.5; cursor: pointer; transition: background .15s, color .15s; }
 .personnel-select__option > span { min-width: 0; overflow-wrap: anywhere; }
 .personnel-select__option.is-highlighted { background: #eff4f0; color: #3e624d; }

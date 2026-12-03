@@ -178,7 +178,7 @@ onBeforeUnmount(() => { generation++; unbindZoomGestures?.(); dispose() })
         <a v-if="ready" :href="src" :download="label.toLowerCase().endsWith('.pdf') ? label : `${label}.pdf`">下载</a>
       </div>
     </header>
-    <div ref="container" class="pdf-renderer__pages" @transitionend.self="event => { if (event.propertyName === 'opacity' && contentReady) emit('displayed') }" @transitioncancel.self="() => { if (contentReady) emit('displayed') }" :class="{ 'is-ready': contentReady }" :tabindex="contentReady ? 0 : -1" :aria-hidden="!contentReady" aria-label="PDF 页面">
+    <div ref="container" class="pdf-renderer__pages" data-keep-scrollbar @transitionend.self="event => { if (event.propertyName === 'opacity' && contentReady) emit('displayed') }" @transitioncancel.self="() => { if (contentReady) emit('displayed') }" :class="{ 'is-ready': contentReady }" :tabindex="contentReady ? 0 : -1" :aria-hidden="!contentReady" aria-label="PDF 页面">
       <div ref="pages" class="pdfViewer"></div>
     </div>
   </div>

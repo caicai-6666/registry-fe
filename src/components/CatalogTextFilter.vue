@@ -42,7 +42,7 @@ function closeSuggestions(event) {
 .catalog-text-filter__clear { position: absolute; top: 8px; right: 3px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #94a198; cursor: pointer; transition: color .18s, background .18s; }
 .catalog-text-filter__clear:hover { color: #4b6655; background: #edf2ef; }
 .catalog-text-filter__clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
-.catalog-text-filter__suggestions { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; max-height: 180px; padding: 5px; overflow: auto; border: 1px solid #e3e9e5; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #314b3a12; scrollbar-width: thin; }
+.catalog-text-filter__suggestions { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; max-height: 180px; padding: 5px; overflow: auto; border: 1px solid #e3e9e5; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px #314b3a12; }
 .catalog-text-filter__suggestions button { display: block; width: 100%; padding: 8px 9px; border: 0; border-radius: 5px; background: transparent; color: #53665b; font: inherit; font-size: 12px; line-height: 1.6; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .catalog-text-filter__suggestions button:hover { background: #f0f5f2; color: #365341; }
 .catalog-text-filter__control button:focus-visible { outline: 2px solid #97b2a1; outline-offset: 1px; }

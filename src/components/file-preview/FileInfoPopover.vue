@@ -61,7 +61,7 @@ onBeforeUnmount(() => clearTimeout(closeTimer))
 .file-info__bubble::before { content: ''; position: absolute; top: -12px; left: 0; width: 100%; height: 12px; }
 .file-info__bubble::after { content: ''; position: absolute; top: -5px; left: 14px; width: 9px; height: 9px; transform: rotate(45deg); background: #f1f5fa; border-top: 1px solid #ffffffc4; border-left: 1px solid #ffffffc4; }
 .file-info__bubble h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
-.file-info__content { margin: 0; max-height: min(300px, calc(100dvh - 276px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.9; }
+.file-info__content { margin: 0; max-height: min(300px, calc(100dvh - 276px)); overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.9; }
 .info-bubble-enter-active, .info-bubble-leave-active { transition: opacity .18s ease, transform .2s ease; }
 .info-bubble-enter-from, .info-bubble-leave-to { opacity: 0; transform: translateY(5px); }
 @media (prefers-reduced-motion: reduce) { .file-info__trigger, .info-bubble-enter-active, .info-bubble-leave-active { transition: none; } }

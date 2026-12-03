@@ -68,7 +68,7 @@ watch(years, available => { if (dateFilter.value.year !== null && !available.inc
 <style scoped>
 
 .data-center-panel { display: grid; grid-template-columns: clamp(380px, 33vw, 460px) minmax(0, 1fr); height: 100%; min-height: 560px; padding: 26px 28px 24px; }
-.data-center-panel__filters { position: relative; display: flex; flex-direction: column; gap: 24px; min-width: 0; min-height: 0; padding-right: 28px; overflow: auto; scrollbar-width: thin; }
+.data-center-panel__filters { position: relative; display: flex; flex-direction: column; gap: 24px; min-width: 0; min-height: 0; padding-right: 28px; overflow: auto; }
 .data-center-panel__filters::after { position: absolute; top: 0; bottom: 0; right: 0; width: 1px; content: ''; pointer-events: none; background: linear-gradient(transparent, #91a59833 8%, #91a59833 92%, transparent); }
 .data-center-panel__filters :deep(.platform-overview) { flex: 0 0 auto; max-height: min(40vh, 300px); }
 .data-center-region { position: relative; flex: none; min-width: 0; padding-top: 22px; }

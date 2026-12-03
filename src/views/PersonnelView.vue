@@ -200,7 +200,7 @@ async function locateUser(query) {
 .personnel__list-heading > span { color: #96a298; font-size: 11px; font-variant-numeric: tabular-nums; }
 .personnel__list-actions { display: flex; align-items: center; gap: 14px; color: #96a298; font-size: 11px; }
 .personnel__notice button { border: 0; background: transparent; color: #7b6c94; font: inherit; cursor: pointer; }
-.personnel__results { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 3px 4px 14px; scrollbar-width: thin; }
+.personnel__results { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 3px 4px 14px; }
 .personnel__list { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .personnel__list > li { min-width: 0; border-radius: 18px; outline: none; }
 .personnel__list > li.is-located :deep(.personnel-user) { border-color: #96b4a0; background: linear-gradient(120deg, #f3f8f4, #eaf3ee); box-shadow: 0 0 0 3px #8aa8951f; animation: personnel-locate .8s ease; }

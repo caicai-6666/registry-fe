@@ -78,7 +78,7 @@ onBeforeUnmount(() => { clearTimeout(confirmationTimer); dialog.value?.close() }
 .personnel-permissions__close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .personnel-permissions__columns { display: grid; grid-template-columns: 1fr 130px; gap: 28px; padding: 0 32px 12px; border-bottom: 1px solid #8fa39826; color: #94a49a; font-size: 11px; }
 .personnel-permissions__columns > :last-child { text-align: center; }
-.personnel-permissions__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 32px; scrollbar-width: thin; }
+.personnel-permissions__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 32px; }
 .personnel-permissions__row { display: grid; grid-template-columns: minmax(0, 1fr) 130px; align-items: center; gap: 28px; padding: 22px 0; border-bottom: 1px solid #8fa3981c; }
 .personnel-permissions__row:last-child { border-bottom: 0; }
 .personnel-permissions__permission { min-width: 0; }
