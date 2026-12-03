@@ -1,5 +1,6 @@
 <script setup>
 import FileLevelHistoryList from './FileLevelHistoryList.vue'
+import FeedbackPanel from './FeedbackPanel.vue'
 import ContentState from './ContentState.vue'
 import RefreshButton from './RefreshButton.vue'
 import OperationToast from './OperationToast.vue'
@@ -11,36 +12,61 @@ import { fetchMyDeletionHistory, fetchFileLevelHistory } from '../services/revie
 import { platformDisplayName } from '../models/platform.js'
 import { formatReviewTime } from '../models/reviewHistory.js'
 
-const props = defineProps({ open: Boolean, platforms: { type: Array, default: () => [] } })
-const emit = defineEmits(['close'])
+const props = defineProps({
+  open: Boolean,
+  platforms: { type: Array, default: () => [] },
+  pageContext: { type: Object, default: () => ({ pageUrl: '/', pageTitle: '注册中心' }) },
+  feedbackUnreadCount: { type: Number, default: 0 },
+})
+const emit = defineEmits(['close', 'unread-count-change'])
 const dialogRef = ref(null)
+const feedbackPanelRef = ref(null)
 const kind = ref('ingestion')
+const feedbackTotal = ref(0)
+const feedbackLoading = ref(false)
 const toast = useOperationToast(() => props.open)
+function handleFeedbackToast(payload) {
+  if (payload?.message) toast.show(payload.message, payload.tone)
+}
 const sessionActive = computed(() => props.open)
 const histories = {
   ingestion: useReviewHistory(computed(() => props.open && kind.value === 'ingestion'), undefined, { sessionActive }),
   changes: useReviewHistory(computed(() => props.open && kind.value === 'changes'), fetchFileLevelHistory, { sessionActive }),
   deletion: useReviewHistory(computed(() => props.open && kind.value === 'deletion'), fetchMyDeletionHistory, { sessionActive }),
 }
-const history = computed(() => histories[kind.value])
+const history = computed(() => histories[kind.value] || histories.ingestion)
 const selectedIds = reactive({ ingestion: '', deletion: '' })
 const selectedId = computed({ get: () => selectedIds[kind.value], set: id => { selectedIds[kind.value] = id } })
-const kindLabel = computed(() => ({ ingestion: '入库审核', deletion: '删除审核', changes: '变更记录' })[kind.value])
+const kindLabel = computed(() => ({ ingestion: '入库审核', deletion: '删除审核', changes: '变更记录', feedback: '意见反馈' })[kind.value])
+const headerCount = computed(() => kind.value === 'feedback' ? feedbackTotal.value : history.value.records.value.length)
+const headerLoading = computed(() => kind.value === 'feedback' ? feedbackLoading.value : history.value.loading.value)
 function statusLabel(status) { return kind.value === 'deletion' ? status === 'approved' ? '已批准删除' : '已拒绝删除' : status === 'approved' ? '已通过' : '已拒绝' }
 const selected = computed(() => history.value.records.value.find(row => row.id === selectedId.value))
 for (const [reviewKind, state] of Object.entries(histories)) {
   if (reviewKind === 'changes') continue
   watch(state.records, records => { if (!records.some(row => row.id === selectedIds[reviewKind])) selectedIds[reviewKind] = records[0]?.id || '' })
 }
-watch(() => props.open, open => { if (open) kind.value = 'ingestion' }, { flush: 'sync' })
 watch(kind, toast.clear, { flush: 'sync' })
 
 async function refreshHistory() {
   const currentKind = kind.value
+  if (currentKind === 'feedback') {
+    const result = await feedbackPanelRef.value?.refresh()
+    if (!result || !props.open || kind.value !== 'feedback') return
+    if (result.ok) toast.show('意见反馈已刷新')
+    else if (result.status !== 401 && result.status !== 403) toast.show(result.error || '意见反馈刷新失败，请稍后重试', 'error')
+    return
+  }
   const result = await history.value.load()
   if (!result || !props.open || kind.value !== currentKind) return
   if (result.ok) toast.show(`${kindLabel.value}已刷新`)
   else if (result.status !== 401 && result.status !== 403) toast.show(result.error || '审核记录刷新失败，请稍后重试', 'error')
+}
+
+function requestClose() {
+  if (feedbackPanelRef.value?.closeOverlay?.()) return
+  if (feedbackPanelRef.value?.isSubmitting?.()) return
+  emit('close')
 }
 
 function syncDialog() {
@@ -56,7 +82,7 @@ function closeOnBackdrop(event) {
   if (
     event.clientX < bounds.left || event.clientX > bounds.right ||
     event.clientY < bounds.top || event.clientY > bounds.bottom
-  ) emit('close')
+  ) requestClose()
 }
 
 watch(() => props.open, syncDialog, { flush: 'post' })
@@ -66,23 +92,48 @@ onBeforeUnmount(() => dialogRef.value?.close())
 
 <template>
   <Teleport to="body">
-    <dialog ref="dialogRef" class="review-log" aria-labelledby="review-history-title" @cancel.prevent="emit('close')" @close="emit('close')" @click="closeOnBackdrop">
+    <dialog ref="dialogRef" class="review-log" @keydown.stop aria-labelledby="review-history-title" @cancel.self.prevent="requestClose" @close="emit('close')" @click.self="closeOnBackdrop">
       <div class="review-log__shell">
         <OperationToast :message="toast.message.value" :tone="toast.tone.value" :revision="toast.revision.value" embedded />
         <header class="review-log__header">
-          <div><span class="review-log__eyebrow">{{ kind === 'changes' ? '文件等级变更' : '我的审核记录' }}</span><h2 id="review-history-title">审核记录</h2></div>
-          <div class="review-log__filters" role="group" aria-label="审核记录类型">
+          <div>
+            <span class="review-log__eyebrow">{{ kind === 'feedback' ? '用户需求反馈' : kind === 'changes' ? '文件等级变更' : '我的审核记录' }}</span>
+            <h2 id="review-history-title">信箱
+              <span class="review-log__count" aria-live="polite" aria-atomic="true">
+                <Transition name="review-log-count" mode="out-in" appear>
+                  <small v-if="open && (headerCount || (!headerLoading && (kind === 'feedback' || !history.error.value)))" :key="`${kind}:${headerCount}`">{{ headerCount }} 条</small>
+                </Transition>
+              </span>
+            </h2>
+          </div>
+          <div class="review-log__filters" role="group" aria-label="信箱类型">
             <button type="button" :class="{ 'is-active': kind === 'ingestion' }" :aria-pressed="kind === 'ingestion'" @click="kind = 'ingestion'">入库审核</button>
             <button type="button" :class="{ 'is-active': kind === 'deletion' }" :aria-pressed="kind === 'deletion'" @click="kind = 'deletion'">删除审核</button>
             <button type="button" :class="{ 'is-active': kind === 'changes' }" :aria-pressed="kind === 'changes'" @click="kind = 'changes'">变更记录</button>
+            <button type="button" class="review-log__feedback-tab" :class="{ 'is-active': kind === 'feedback' }" :aria-pressed="kind === 'feedback'" @click="kind = 'feedback'">
+              意见反馈
+              <span v-if="feedbackUnreadCount > 0" class="review-log__tab-badge" aria-hidden="true">{{ feedbackUnreadCount > 99 ? '99+' : feedbackUnreadCount }}</span>
+            </button>
           </div>
           <div class="review-log__actions">
-            <RefreshButton :key="kind" label="刷新审核记录" :loading="history.loading.value" :active="open" @refresh="refreshHistory" />
-            <button type="button" aria-label="关闭审核记录" @click="emit('close')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+            <RefreshButton :key="kind" :label="kind === 'feedback' ? '刷新意见反馈' : '刷新审核记录'" :loading="headerLoading" :active="open" @refresh="refreshHistory" />
+            <button type="button" aria-label="关闭信箱" title="关闭信箱" @click="requestClose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
           </div>
         </header>
         <Transition name="review-log-content" mode="out-in">
-          <div :key="kind" class="review-log__pane" :aria-busy="history.loading.value">
+          <KeepAlive include="FeedbackPanel">
+          <FeedbackPanel
+            v-if="kind === 'feedback'"
+            ref="feedbackPanelRef"
+            :open="open"
+            :active="open && kind === 'feedback'"
+            :page-context="pageContext"
+            @unread-count-change="emit('unread-count-change', $event)"
+            @total-change="feedbackTotal = $event"
+            @loading-change="feedbackLoading = $event"
+            @toast="handleFeedbackToast"
+          />
+          <div v-else :key="kind" class="review-log__pane" :aria-busy="history.loading.value">
             <p v-if="history.error.value && !history.loaded.value" class="review-log__error" role="alert">{{ history.error.value }} <button type="button" @click="refreshHistory">重试</button></p>
             <ContentState v-if="kind === 'changes'" :loading="history.loading.value" :empty="history.loaded.value && !history.records.value.length" loading-label="正在加载变更记录"><FileLevelHistoryList :records="history.records.value" :platforms="platforms" /></ContentState>
             <div v-else class="review-log__body">
@@ -106,6 +157,7 @@ onBeforeUnmount(() => dialogRef.value?.close())
               </section>
             </div>
           </div>
+          </KeepAlive>
         </Transition>
       </div>
     </dialog>
@@ -119,11 +171,18 @@ onBeforeUnmount(() => dialogRef.value?.close())
 .review-log__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 23px 28px; border-bottom: 1px solid #526c5d1a; background: linear-gradient(130deg, #fff, #eaf2ed); }
 .review-log__eyebrow { color: #7a9182; font-size: 11px; letter-spacing: .12em; }
 .review-log h2 { margin: 6px 0 0; font-size: 21px; font-weight: 600; }
+.review-log__count { display: inline-grid; min-width: 4ch; margin-left: 8px; vertical-align: baseline; font-size: 12px; font-weight: 400; }
+.review-log__count small { grid-area: 1 / 1; color: #85968b; font-size: inherit; font-weight: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.review-log-count-enter-active { transition: opacity .48s ease; }
+.review-log-count-leave-active { transition: opacity .22s ease; }
+.review-log-count-enter-from, .review-log-count-leave-to { opacity: 0; }
 .review-log button { cursor: pointer; font: inherit; } .review-log button:disabled { cursor: default; opacity: .5; } .review-log button:focus-visible { outline: 2px solid #608a73; outline-offset: 3px; }
-.review-log__filters { display: flex; align-self: flex-end; gap: 4px; padding: 4px; border: 1px solid #668b7020; border-radius: 12px; background: #e4ece680; }
+.review-log__filters { display: flex; gap: 4px; padding: 4px; border: 1px solid #668b7020; border-radius: 12px; background: #e4ece680; }
 .review-log__filters button { padding: 9px 16px; border: 0; border-radius: 8px; background: transparent; color: #7a8b80; font-size: 12px; white-space: nowrap; transition: background .2s, color .2s, box-shadow .2s; }
 .review-log__filters button:hover { color: #3d6350; background: #ffffff80; }
 .review-log__filters button.is-active { color: #355c46; background: #fff; box-shadow: 0 2px 8px #28473114; }
+.review-log__feedback-tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.review-log__tab-badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #d44d57; color: #fff; font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .review-log__actions { display: flex; align-items: center; flex: none; gap: 12px; margin-left: auto; }
 .review-log__actions button {
   display: grid;
@@ -161,9 +220,9 @@ onBeforeUnmount(() => dialogRef.value?.close())
 .review-log h4 { margin: 0; font-size: 12px; font-weight: 600; }.review-log h4 small { margin-left: 8px; font-size: 11px; color: #899b8f; font-weight: 400; }.review-log__block > p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.8; margin: 10px 0 0; }
 .review-log dl { margin: 12px 0 0; display: grid; gap: 10px; font-size: 11px; }.review-log dl > div { display: flex; gap: 16px; }.review-log dt { flex: 0 0 84px; color: #89968d; }.review-log dd { margin: 0; overflow-wrap: anywhere; }
 .review-log__error { margin: 12px 20px; color: #a55c4e; font-size: 12px; line-height: 1.8; }.review-log__notice { margin: 10px 24px 0; color: #7b8e81; font-size: 11px; }
-@media (max-width: 700px) { .review-log { width: calc(100vw - 20px); height: calc(100dvh - 24px); border-radius: 16px; }.review-log__header { padding: 18px; flex-wrap: wrap; }.review-log__filters { order: 3; width: 100%; }.review-log__filters button { flex: 1; }.review-log__body { grid-template-columns: 1fr; grid-template-rows: 180px minmax(0, 1fr); }.review-log__list { border-right: 0; border-bottom: 1px solid #668b701f; }.review-log__detail { padding: 20px 16px; } }
+@media (max-width: 700px) { .review-log { width: calc(100vw - 20px); height: calc(100dvh - 24px); border-radius: 16px; }.review-log__header { padding: 18px; flex-wrap: wrap; }.review-log__filters { order: 3; width: 100%; }.review-log__filters button { flex: 1; padding: 9px 6px; }.review-log__body { grid-template-columns: 1fr; grid-template-rows: 180px minmax(0, 1fr); }.review-log__list { border-right: 0; border-bottom: 1px solid #668b701f; }.review-log__detail { padding: 20px 16px; } }
 
 .review-history-passport { padding: 16px 18px; border: 1px solid #91aa9733; border-radius: 12px; background: #eef5ef; }
 .review-history-passport p { margin: 10px 0 0; color: #435d50; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .review-log-content-enter-active, .review-log-content-leave-active, .review-log-detail-enter-active, .review-log-detail-leave-active, .review-log__item, .review-log__filters button, .review-log__actions button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .review-log-content-enter-active, .review-log-content-leave-active, .review-log-detail-enter-active, .review-log-detail-leave-active, .review-log-count-enter-active, .review-log-count-leave-active, .review-log__item, .review-log__filters button, .review-log__actions button { transition: none; } }
 </style>

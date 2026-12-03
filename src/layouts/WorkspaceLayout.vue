@@ -6,6 +6,7 @@ import { usePersonnelDirectory, PERSONNEL_DIRECTORY_KEY } from '../composables/u
 import ReviewHistoryDialog from '../components/ReviewHistoryDialog.vue'
 import logoUrl from '../assets/logo.webp'
 import mailboxUrl from '../assets/mailbox.webp'
+import { listFeedbacks } from '../services/feedbackApi.js'
 import { fetchCurrentUser, getAccessToken, KNOWLEDGE_ENTRY_PATH } from '../services/registryApi.js'
 
 const emit = defineEmits(['mailbox-change', 'ready'])
@@ -14,12 +15,23 @@ const personnelDirectory = usePersonnelDirectory(computed(() => ['data-center', 
 provide(PERSONNEL_DIRECTORY_KEY, personnelDirectory)
 watch(() => route.name, personnelDirectory.ensureLoaded)
 const userName = ref('')
+const feedbackUnreadCount = ref(0)
+const feedbackPageContext = computed(() => {
+  void route.fullPath
+  return {
+    pageUrl: `${window.location.pathname}${window.location.search}`.slice(0, 512) || '/',
+    pageTitle: `注册中心 - ${route.meta.title || '工作台'}`.slice(0, 128),
+  }
+})
 const identityController = new AbortController()
 onMounted(() => {
   const token = getAccessToken()
   void fetchCurrentUser({ signal: identityController.signal }).then(user => {
     if (getAccessToken() === token) userName.value = user.username.trim()
   }).catch(() => { /* 用户资料失败不阻塞业务，401/403 由统一入口处理。 */ })
+  void listFeedbacks({ limit: 1, offset: 0, signal: identityController.signal }).then(result => {
+    if (getAccessToken() === token) feedbackUnreadCount.value = result.unreadCount
+  }).catch(() => { /* 静默探测仅用于入口未读角标，不阻塞工作台或暴露非致命错误。 */ })
 })
 onBeforeUnmount(() => identityController.abort())
 const mailboxOpen = ref(false)
@@ -106,13 +118,16 @@ onBeforeUnmount(() => emit('mailbox-change', false))
           <button
             type="button"
             class="workspace__mailbox"
-            aria-label="打开审核记录"
+            :aria-label="feedbackUnreadCount > 0 ? `信箱（${feedbackUnreadCount} 条未读反馈结果）` : '信箱'"
             aria-haspopup="dialog"
             :aria-expanded="mailboxOpen"
-            title="审核记录"
+            :title="feedbackUnreadCount > 0 ? `信箱（${feedbackUnreadCount} 条未读反馈）` : '信箱'"
             @click="mailboxOpen = true"
           >
             <img :src="mailboxUrl" alt="" draggable="false" />
+            <span v-if="feedbackUnreadCount > 0" class="workspace__mailbox-badge" aria-hidden="true">
+              {{ feedbackUnreadCount > 99 ? '99+' : feedbackUnreadCount }}
+            </span>
           </button>
           <a
             :href="KNOWLEDGE_ENTRY_PATH"
@@ -138,5 +153,12 @@ onBeforeUnmount(() => emit('mailbox-change', false))
       </div>
     </section>
   </Transition>
-  <ReviewHistoryDialog :open="mailboxOpen" :platforms="platformSnapshot.platforms" @close="mailboxOpen = false" />
+  <ReviewHistoryDialog
+    :open="mailboxOpen"
+    :platforms="platformSnapshot.platforms"
+    :page-context="feedbackPageContext"
+    :feedback-unread-count="feedbackUnreadCount"
+    @unread-count-change="feedbackUnreadCount = $event"
+    @close="mailboxOpen = false"
+  />
 </template>

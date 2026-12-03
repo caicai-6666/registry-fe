@@ -14,6 +14,7 @@
 | 设计审核广场、入库申请与审核表单 | [审核广场三栏布局](features/review-square.md) |
 | 了解人员模型、多部门筛选、头像及权限更新 | [人员管理](features/personnel.md) |
 | 查看入库、删除审核历史与文件等级变更记录 | [我的审核记录](features/review-history.md) |
+| 提交意见反馈、查看处理结果与未读角标 | [用户需求反馈](features/feedback.md) |
 | 了解文件类型分发、预览弹窗与 PDF 阅读器 | [文件展示器与预览弹窗](features/file-preview.md) |
 | 了解可复用的平台模型与查询鉴权边界 | [平台模型与查询接入](features/platforms.md) |
 | 了解已实现的背景、外框与动画边界 | [页面骨架与背景](#页面骨架与背景) |
@@ -49,6 +50,7 @@ description/
 │   ├── file-preview.md    通用预览弹窗、类型分发与 PDF 阅读器
 │   ├── review-square.md   入库／删除审核、类型导航与文件等级调整
 │   ├── review-history.md  审核历史弹窗与文件等级变更记录
+│   ├── feedback.md        用户需求反馈提交、列表、已读与截图预览
 │   └── catalog.md         正式目录、组合筛选、分月排序与原件接口
 └── assets/screenshots/ 实际页面预览截图
 ```
@@ -70,7 +72,7 @@ npm ci
 npm run dev
 ```
 
-本机 Vite 入口为 `http://127.0.0.1:16080/dev/knowledge-accumulation/registry/`，开发域名入口为 `https://talent.szkl.com/dev/knowledge-accumulation/registry/`。页面从统一入口的共享存储读取 token，已接入本人入库与关联删除审核历史，入库及删除待审列表、原件及审核决定已接入，消息服务尚未接入。后端代理、域名白名单、构建预览及容器配置见[环境与部署](platform/deployment.md)。
+本机 Vite 入口为 `http://127.0.0.1:16080/dev/knowledge-accumulation/registry/`，开发域名入口为 `https://talent.szkl.com/dev/knowledge-accumulation/registry/`。页面从统一入口的共享存储读取 token，已接入本人入库与关联删除审核历史、入库及删除待审列表／原件／审核决定，以及用户需求反馈（通道探活、提交、个人列表、已读确认与截图查看）。后端代理、域名白名单、构建预览及容器配置见[环境与部署](platform/deployment.md)。
 
 构建与本地预览：
 
@@ -97,7 +99,7 @@ npm run preview
 - 浏览器不支持 Worker、OffscreenCanvas 或加载失败时，保留浅色静态背景，注册中心仍可显示。
 - 组件卸载时释放 Worker、观察器、事件监听和待执行的指针帧。
 
-页面图标沿用参考项目的品牌资源。当前导航提供数据中心、审核广场与人员管理，审核广场已完成[三栏布局、类型切换及正式入库／删除审核](features/review-square.md)；右上角提供本人入库与关联删除审核历史，见[我的审核记录](features/review-history.md)。
+页面图标沿用参考项目的品牌资源。当前导航提供数据中心、审核广场与人员管理，审核广场已完成[三栏布局、类型切换及正式入库／删除审核](features/review-square.md)；右上角信箱入口提供本人入库与关联删除审核历史、变更记录及[用户需求反馈](features/feedback.md)，详见[我的审核记录](features/review-history.md)。
 
 ---
 
