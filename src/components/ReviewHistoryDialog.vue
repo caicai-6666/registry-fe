@@ -138,13 +138,13 @@ onBeforeUnmount(() => dialogRef.value?.close())
             <ContentState v-if="kind === 'changes'" :loading="history.loading.value" :empty="history.loaded.value && !history.records.value.length" loading-label="正在加载变更记录"><FileLevelHistoryList :records="history.records.value" :platforms="platforms" /></ContentState>
             <div v-else class="review-log__body">
               <section class="review-log__list" :aria-label="`${kindLabel}记录列表`">
-                <ContentState :loading="history.loading.value" :empty="history.loaded.value && !history.records.value.length" loading-label="正在加载审核记录列表">
+                <ContentState :loading="history.loading.value" :empty="history.loaded.value && !history.records.value.length" hide-spinner loading-label="正在加载审核记录列表">
                 <button v-for="record in history.records.value" :key="record.id" type="button" class="review-log__item" :class="{ 'is-selected': selectedId === record.id }" :aria-pressed="selectedId === record.id" @click="selectedId = record.id">
                   <strong>{{ record.name }}</strong><span class="review-log__item-meta">{{ platformDisplayName(platforms, record.sourcePlatform) }}</span><span class="review-log__badge" :class="`is-${record.status}`">{{ statusLabel(record.status) }}</span>
                 </button></ContentState>
               </section>
               <section class="review-log__detail" aria-label="审核记录详情">
-                <ContentState :loading="history.loading.value" :empty="!selected && (history.loaded.value || !history.error.value)" detail loading-label="正在加载审核记录详情"><Transition name="review-log-detail" mode="out-in">
+                <ContentState :loading="history.loading.value" :empty="!selected && (history.loaded.value || !history.error.value)" detail hide-spinner loading-label="正在加载审核记录详情"><Transition name="review-log-detail" mode="out-in">
                   <div v-if="selected" :key="selected.id" class="review-log__content">
                     <section class="review-log__block"><h4>文件摘要</h4><p>{{ selected.summary || '暂无摘要' }}</p></section>
                     <section class="review-log__block"><h4>申请信息</h4><dl><div><dt>来源平台</dt><dd>{{ platformDisplayName(platforms, selected.sourcePlatform) }}</dd></div><div><dt>申请人</dt><dd>{{ selected.applicant || '—' }}</dd></div><div><dt>申请时间</dt><dd>{{ formatReviewTime(selected.requestedAt) }}</dd></div></dl></section>
@@ -155,6 +155,11 @@ onBeforeUnmount(() => dialogRef.value?.close())
                   </div>
                 </Transition></ContentState>
               </section>
+              <Transition name="content-state" appear>
+                <div v-if="history.loading.value" class="review-log__loading" role="status" :aria-label="`正在加载${kindLabel}`">
+                  <i class="review-log__spinner" aria-hidden="true"></i>
+                </div>
+              </Transition>
             </div>
           </div>
           </KeepAlive>
@@ -210,7 +215,10 @@ onBeforeUnmount(() => dialogRef.value?.close())
 .review-log-detail-enter-active { transition: opacity .34s ease; }
 .review-log-detail-leave-active { transition: opacity .2s ease; pointer-events: none; }
 .review-log-detail-enter-from, .review-log-detail-leave-to { opacity: 0; }
-.review-log__body { display: grid; grid-template-columns: 290px minmax(0, 1fr); flex: 1; min-height: 0; }.review-log__list { display: flex; flex-direction: column; min-height: 0; padding: 16px 12px; overflow: auto; border-right: 1px solid #668b701f; background: #eaf0ec70; }
+.review-log__body { position: relative; display: grid; grid-template-columns: 290px minmax(0, 1fr); flex: 1; min-height: 0; }.review-log__list { display: flex; flex-direction: column; min-height: 0; padding: 16px 12px; overflow: auto; border-right: 1px solid #668b701f; background: #eaf0ec70; }
+.review-log__loading { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: #f4f8f5b8; backdrop-filter: blur(3px); }
+.review-log__spinner { width: 30px; height: 30px; flex: none; border: 2.5px solid #e0e6e2; border-top-color: #9388b8; border-radius: 50%; animation: review-log-spin .8s linear infinite; }
+@keyframes review-log-spin { to { transform: rotate(360deg); } }
 .review-log__item { flex: none; display: grid; gap: 9px; text-align: left; width: 100%; padding: 16px; margin-bottom: 9px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: inherit; transition: background .2s, border-color .2s; }
 .review-log__item:hover { background: #ffffffa8; }.review-log__item.is-selected { background: #fff; border-color: #91b29c6b; box-shadow: 0 4px 14px #4c6c5910; }.review-log__item strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }.review-log__item-meta { font-size: 10px; color: #7d8d82; }
 .review-log__badge { justify-self: start; padding: 4px 8px; background: #e8eeea; border-radius: 6px; font-size: 11px; }.review-log .is-approved { color: #3c8864; }.review-log .is-rejected { color: #c52d38; font-weight: 600; }.review-log__item-error { color: #aa6f52; font-size: 11px; }
@@ -224,5 +232,5 @@ onBeforeUnmount(() => dialogRef.value?.close())
 
 .review-history-passport { padding: 16px 18px; border: 1px solid #91aa9733; border-radius: 12px; background: #eef5ef; }
 .review-history-passport p { margin: 10px 0 0; color: #435d50; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .review-log-content-enter-active, .review-log-content-leave-active, .review-log-detail-enter-active, .review-log-detail-leave-active, .review-log-count-enter-active, .review-log-count-leave-active, .review-log__item, .review-log__filters button, .review-log__actions button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .review-log-content-enter-active, .review-log-content-leave-active, .review-log-detail-enter-active, .review-log-detail-leave-active, .review-log-count-enter-active, .review-log-count-leave-active, .review-log__item, .review-log__filters button, .review-log__actions button { transition: none; } .review-log__spinner { animation: none; } }
 </style>

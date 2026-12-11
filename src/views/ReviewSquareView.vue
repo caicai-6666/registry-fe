@@ -96,21 +96,28 @@ const reviewLabel = computed(() => reviewKind.value === 'ingestion' ? '文件入
     <section :class="{ 'is-level-adjustment': reviewKind === 'file-level' }" class="review-square" aria-label="审核广场">
       <ReviewTypeNavigation v-model="reviewKind" :active="active" />
       <FileLevelAdjustmentPanel v-show="reviewKind === 'file-level'" :active="active && reviewKind === 'file-level'" :platforms="platformSnapshot.platforms" :sub-management-platforms="platformSnapshot.subManagementPlatforms" @toast="(message, tone) => toast.show(message, tone)" />
-      <section v-show="reviewKind !== 'file-level'" class="review-square__list" :aria-label="`${reviewLabel}申请列表`">
-        <header class="review-square__header"><h2>申请列表</h2><RefreshButton class="review-square__refresh" :label="reviewKind === 'ingestion' ? '刷新入库申请' : '刷新删除申请'" :loading="loading" :disabled="submitting || recommendationsPending || !detailVisible" :active="active" @refresh="refreshApplications" /></header>
-        <Transition name="review-square-content" mode="out-in" @before-leave="element => { element.inert = true }">
-          <div :key="reviewKind" class="review-square__list-body" :aria-busy="loading">
-            <p v-if="error && !loaded" class="review-square__status" role="alert">{{ error }}<button type="button" :disabled="loading || submitting || recommendationsPending" @click="refreshApplications">重试</button></p>
-            <ContentState :loading="loading" :empty="loaded && !applications.length" loading-label="正在加载申请列表"><div class="review-square__list-scroll"><ReviewApplicationList :applications="applications" :recommendations="state.recommendations" :selected-id="selectedId" :platforms="platformSnapshot.platforms" :disabled="submitting || !detailVisible || loading" @select="selectedId = $event" /></div></ContentState>
+      <div v-show="reviewKind !== 'file-level'" class="review-square__panes" :aria-busy="loading">
+        <section class="review-square__list" :aria-label="`${reviewLabel}申请列表`">
+          <header class="review-square__header"><h2>申请列表</h2><RefreshButton class="review-square__refresh" :label="reviewKind === 'ingestion' ? '刷新入库申请' : '刷新删除申请'" :loading="loading" :disabled="submitting || recommendationsPending || !detailVisible" :active="active" @refresh="refreshApplications" /></header>
+          <Transition name="review-square-content" mode="out-in" @before-leave="element => { element.inert = true }">
+            <div :key="reviewKind" class="review-square__list-body">
+              <p v-if="error && !loaded" class="review-square__status" role="alert">{{ error }}<button type="button" :disabled="loading || submitting || recommendationsPending" @click="refreshApplications">重试</button></p>
+              <ContentState :loading="loading" :empty="loaded && !applications.length" hide-spinner loading-label="正在加载申请列表"><div class="review-square__list-scroll"><ReviewApplicationList :applications="applications" :recommendations="state.recommendations" :selected-id="selectedId" :platforms="platformSnapshot.platforms" :disabled="submitting || !detailVisible || loading" @select="selectedId = $event" /></div></ContentState>
+            </div>
+          </Transition>
+        </section>
+        <section class="review-square__detail" :aria-label="`${reviewLabel}申请详情`">
+          <header class="review-square__header"><h2>申请详情</h2></header>
+          <Transition name="review-square-content" mode="out-in" @after-enter="finishDetailLeave" @before-leave="element => { element.inert = true }">
+            <div :key="reviewKind" class="review-square__detail-body"><ContentState :loading="loading" :empty="!selectedApplication && (loaded || !error)" detail hide-spinner loading-label="正在加载申请详情"><Transition name="review-square-detail" @before-leave="element => { element.inert = true }" @before-enter="element => { element.inert = false }" @leave-cancelled="element => { element.inert = false }" @after-leave="finishDetailLeave"><div v-show="detailVisible" class="review-square__detail-content"><ReviewApplicationDetail v-if="displayedApplication" :kind="reviewKind" :application="displayedApplication" :platforms="platformSnapshot.platforms" :active="active" :passport-options="options" :passport-error="passportError" :catalog-refreshing="state.catalogRefreshing.value" :decision="decisions[displayedApplication.id]" :recommendation-state="state.recommendations[displayedApplication.id]" :recommendations-pending="recommendationsPending" @regenerate-recommendations="regenerateRecommendations(displayedApplication.id)" :busy="submitting || !detailVisible" @reload-passports="refreshApplications" @refresh-passports="state.refreshCatalog" @decide="submit(selectedId, $event)" @retry="submit(selectedId)" @preview="previewApplication(displayedApplication)" /></div></Transition></ContentState></div>
+          </Transition>
+        </section>
+        <Transition name="content-state" appear>
+          <div v-if="loading" class="review-square__loading" role="status" :aria-label="`正在加载${reviewLabel}`">
+            <i class="review-square__spinner" aria-hidden="true"></i>
           </div>
         </Transition>
-      </section>
-      <section v-show="reviewKind !== 'file-level'" class="review-square__detail" :aria-label="`${reviewLabel}申请详情`">
-        <header class="review-square__header"><h2>申请详情</h2></header>
-        <Transition name="review-square-content" mode="out-in" @after-enter="finishDetailLeave" @before-leave="element => { element.inert = true }">
-          <div :key="reviewKind" class="review-square__detail-body"><ContentState :loading="loading" :empty="!selectedApplication && (loaded || !error)" detail loading-label="正在加载申请详情"><Transition name="review-square-detail" @before-leave="element => { element.inert = true }" @before-enter="element => { element.inert = false }" @leave-cancelled="element => { element.inert = false }" @after-leave="finishDetailLeave"><div v-show="detailVisible" class="review-square__detail-content"><ReviewApplicationDetail v-if="displayedApplication" :kind="reviewKind" :application="displayedApplication" :platforms="platformSnapshot.platforms" :active="active" :passport-options="options" :passport-error="passportError" :catalog-refreshing="state.catalogRefreshing.value" :decision="decisions[displayedApplication.id]" :recommendation-state="state.recommendations[displayedApplication.id]" :recommendations-pending="recommendationsPending" @regenerate-recommendations="regenerateRecommendations(displayedApplication.id)" :busy="submitting || !detailVisible" @reload-passports="refreshApplications" @refresh-passports="state.refreshCatalog" @decide="submit(selectedId, $event)" @retry="submit(selectedId)" @preview="previewApplication(displayedApplication)" /></div></Transition></ContentState></div>
-        </Transition>
-      </section>
+      </div>
     </section>
     <RegistryFilePreview :file="previewFile" @close="previewFile = null" />
     <Teleport to="body">
@@ -122,6 +129,10 @@ const reviewLabel = computed(() => reviewKind.value === 'ingestion' ? '文件入
 <style scoped>
 .review-square { display: grid; grid-template-columns: clamp(224px, 18vw, 254px) clamp(250px, 23vw, 320px) minmax(0, 1fr); gap: 18px; height: 100%; min-height: 560px; padding: 24px; }
 .review-square.is-level-adjustment { grid-template-columns: clamp(224px, 18vw, 254px) clamp(280px, 25vw, 340px) minmax(0, 1fr); }
+.review-square__panes { position: relative; grid-column: 2 / 4; display: grid; grid-template-columns: subgrid; gap: inherit; min-width: 0; min-height: 0; }
+.review-square__loading { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; border-radius: 27px; background: #f8fbfaa8; backdrop-filter: blur(3px); }
+.review-square__spinner { width: 30px; height: 30px; flex: none; border: 2.5px solid #e0e6e2; border-top-color: #9388b8; border-radius: 50%; animation: review-square-spin .8s linear infinite; }
+@keyframes review-square-spin { to { transform: rotate(360deg); } }
 .review-square__list, .review-square__detail { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid #ffffffeb; border-radius: 27px; background: #fafcfcdb; box-shadow: inset 0 1px #ffffffdb, 0 18px 40px #34424e0d; }
 .review-square__detail { background: radial-gradient(circle at 90% 8%, #7468d50a, transparent 30%), radial-gradient(circle at 7% 92%, #3da2870a, transparent 28%), #fafcfcd9; }
 .review-square__header { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 7px; min-height: 88px; flex: none; padding: 20px 22px; border-bottom: 1px solid #668b7017; }
@@ -142,6 +153,6 @@ const reviewLabel = computed(() => reviewKind.value === 'ingestion' ? '文件入
 .review-square-detail-leave-active { transition: opacity .26s ease; pointer-events: none; }
 .review-square-detail-enter-from, .review-square-detail-leave-to { opacity: 0; }
 @media (max-width: 1100px) and (min-width: 761px) { .review-square { grid-template-columns: 224px 240px minmax(0, 1fr); gap: 12px; padding: 18px; } }
-@media (max-width: 760px) { .review-square { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 200px minmax(300px, 1fr); height: auto; min-height: 100%; gap: 14px; padding: 16px; } .review-square.is-level-adjustment { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; } .review-square__list, .review-square__detail { border-radius: 20px; } .review-square__header { min-height: 68px; padding: 16px 18px; } }
-@media (prefers-reduced-motion: reduce) { .review-square-content-enter-active, .review-square-content-leave-active, .review-square-detail-enter-active, .review-square-detail-leave-active { transition: none; } }
+@media (max-width: 760px) { .review-square { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: 100%; gap: 14px; padding: 16px; } .review-square.is-level-adjustment { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; } .review-square__panes { grid-column: 1; grid-template-columns: minmax(0, 1fr); grid-template-rows: 200px minmax(300px, 1fr); gap: 14px; } .review-square__loading { border-radius: 20px; } .review-square__list, .review-square__detail { border-radius: 20px; } .review-square__header { min-height: 68px; padding: 16px 18px; } }
+@media (prefers-reduced-motion: reduce) { .review-square-content-enter-active, .review-square-content-leave-active, .review-square-detail-enter-active, .review-square-detail-leave-active { transition: none; } .review-square__spinner { animation: none; } }
 </style>

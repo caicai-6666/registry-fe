@@ -105,7 +105,7 @@ npm run preview
 
 ## 访问与账户栏
 
-本项目不提供登录页、开发账号或钉钉免登，直接使用同域 `localStorage.access_token`。账户资料并行读取 `/auth/me` 的 `userid`、`username`，右上角显示中央 `username`，不再读取 `name`；审核记录按后端当前身份返回，不依赖已缓存姓名。原退出按钮改为返回统一入口，缺少凭据及 401/403 也提供返回入口。共享存储、首屏等待与错误边界见[共享凭据与后端鉴权](platform/authentication.md)。
+本项目不提供登录页、开发账号或钉钉免登，直接使用同域 `localStorage.access_token`。账户资料并行读取 `/auth/me` 的 `userid`、`username`，右上角账户胶囊显示中央 `username`，并通过 [`UserAvatar.vue`](../src/components/UserAvatar.vue) 只读读取同源 `localStorage.user_avatar` 展示当前用户圆形头像（不写入或清理共享缓存，缺失或异常时回退默认人像）；不再读取 `name`，审核记录按后端当前身份返回，不依赖已缓存姓名。原退出按钮改为返回统一入口，缺少凭据及 401/403 也提供返回入口。共享存储、首屏等待与错误边界见[共享凭据与后端鉴权](platform/authentication.md)。
 
 图片图标使用带内容哈希的独立构建资源，Nginx 及预览采用长期 HTTP 缓存，Vite 源码服务保留校验与热更新；配置见[环境与部署](platform/deployment.md#缓存与失败边界)。预览原件的 Blob 缓存仅在页面内有效，见[文件展示器](features/file-preview.md)。
 

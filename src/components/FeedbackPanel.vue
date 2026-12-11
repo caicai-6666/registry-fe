@@ -42,6 +42,7 @@ const channelLoading = ref(false)
 const channelError = ref('')
 
 const composing = ref(false)
+const unifiedLoading = computed(() => loading.value && !composing.value)
 const draftCategory = ref('bug')
 const draftDescription = ref('')
 const draftSuggestion = ref('')
@@ -579,8 +580,8 @@ defineExpose({ refresh, closeOverlay, isSubmitting, isComposing })
 
 <template>
   <div class="feedback-panel">
-    <div class="feedback-panel__body">
-      <aside class="feedback-panel__sidebar" aria-label="意见反馈列表">
+    <div class="feedback-panel__body" :aria-busy="unifiedLoading">
+      <aside class="feedback-panel__sidebar" :inert="unifiedLoading" aria-label="意见反馈列表">
         <div class="feedback-panel__channel">
           <button
             type="button"
@@ -601,7 +602,7 @@ defineExpose({ refresh, closeOverlay, isSubmitting, isComposing })
           </button>
         </div>
 
-        <nav ref="listElement" class="feedback-panel__list" :class="{ 'is-empty': !items.length }" aria-label="我的意见反馈" :aria-busy="loading">
+        <nav ref="listElement" class="feedback-panel__list" :class="{ 'is-empty': !items.length }" aria-label="我的意见反馈" :aria-busy="loading && composing">
           <div v-if="items.length" class="feedback-panel__rows">
             <button
               v-for="item in items"
@@ -632,17 +633,17 @@ defineExpose({ refresh, closeOverlay, isSubmitting, isComposing })
           </button>
 
           <Transition name="content-state" mode="out-in" appear>
-            <CenteredLoading v-if="!items.length && loading" key="loading" label="正在读取意见反馈" />
-            <div v-else-if="!items.length && listError" key="error" class="feedback-panel__list-error" role="alert">
+            <CenteredLoading v-if="!items.length && loading && composing" key="loading" label="正在读取意见反馈" />
+            <div v-else-if="!items.length && !loading && listError" key="error" class="feedback-panel__list-error" role="alert">
               <p>{{ listError }}</p>
               <button type="button" :disabled="loading" @click="loadList({ reset: true })">重试</button>
             </div>
-            <EmptyState v-else-if="!items.length" key="empty" />
+            <EmptyState v-else-if="!items.length && !loading" key="empty" />
           </Transition>
         </nav>
       </aside>
 
-      <section class="feedback-panel__detail" :aria-label="composing ? '发起意见反馈' : '意见反馈详情'">
+      <section class="feedback-panel__detail" :inert="unifiedLoading" :aria-label="composing ? '发起意见反馈' : '意见反馈详情'">
         <div class="feedback-panel__detail-body">
           <Transition name="content-state" mode="out-in" appear>
             <form v-if="composing" key="compose" class="feedback-panel__form" @submit.prevent="handleSubmit" @paste="handleFormPaste">
@@ -816,12 +817,16 @@ defineExpose({ refresh, closeOverlay, isSubmitting, isComposing })
               </dl>
             </div>
 
-            <CenteredLoading v-else-if="loading && !items.length" key="detail-loading" label="正在读取意见反馈" />
-            <p v-else-if="listError && !items.length" key="detail-error" class="feedback-panel__detail-empty" role="status">反馈列表暂时不可用</p>
-            <EmptyState v-else key="detail-empty" variant="detail" />
+            <p v-else-if="!loading && listError && !items.length" key="detail-error" class="feedback-panel__detail-empty" role="status">反馈列表暂时不可用</p>
+            <EmptyState v-else-if="!loading" key="detail-empty" variant="detail" />
           </Transition>
         </div>
       </section>
+      <Transition name="content-state" appear>
+        <div v-if="unifiedLoading" class="feedback-panel__loading" role="status" aria-label="正在读取意见反馈">
+          <i class="feedback-panel__loading-spinner" aria-hidden="true"></i>
+        </div>
+      </Transition>
     </div>
 
     <Transition name="content-state">
@@ -843,7 +848,9 @@ defineExpose({ refresh, closeOverlay, isSubmitting, isComposing })
 <style scoped>
 .feedback-panel { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .feedback-panel button, .feedback-panel textarea { font: inherit; }
-.feedback-panel__body { display: grid; grid-template-columns: 290px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
+.feedback-panel__body { position: relative; display: grid; grid-template-columns: 290px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
+.feedback-panel__loading { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; background: #f4f8f5b8; backdrop-filter: blur(3px); }
+.feedback-panel__loading-spinner { width: 30px; height: 30px; flex: none; border: 2.5px solid #e0e6e2; border-top-color: #9388b8; border-radius: 50%; animation: feedback-spin .8s linear infinite; }
 .feedback-panel__sidebar { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #668b701f; background: #eaf0ec70; }
 .feedback-panel__channel { flex: none; padding: 14px 12px 10px; border-bottom: 1px solid #668b7017; }
 .feedback-panel__channel-btn { display: grid; place-items: center; width: 100%; height: 38px; padding: 0 12px; box-sizing: border-box; overflow: hidden; border: 1px solid #d4dfd7; border-radius: 10px; background: #ffffffd6; color: #5b7163; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color .18s ease, border-color .18s ease, color .18s ease; }
@@ -971,7 +978,7 @@ defineExpose({ refresh, closeOverlay, isSubmitting, isComposing })
   .feedback-panel__detail-body { --empty-padding: 24px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .feedback-panel__spinner, .feedback-panel__channel-spinner, .feedback-panel__channel-btn.is-loading { animation: none; }
+  .feedback-panel__spinner, .feedback-panel__loading-spinner, .feedback-panel__channel-spinner, .feedback-panel__channel-btn.is-loading { animation: none; }
   .feedback-panel__shot-btn img { transition: none; }
   .feedback-panel__submit-btn, .feedback-panel__channel-btn { transition: none; }
   .feedback-submit-label-enter-active, .feedback-submit-label-leave-active { animation: none; }

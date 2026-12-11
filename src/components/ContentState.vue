@@ -2,17 +2,26 @@
 import { computed, ref, watch } from 'vue'
 import emptyIcon from '../assets/empty.webp'
 import sleepIcon from '../assets/sleep.webp'
-const props = defineProps({ loading: Boolean, empty: Boolean, detail: Boolean, loadingLabel: { type: String, default: '正在加载' } })
+const props = defineProps({ loading: Boolean, empty: Boolean, detail: Boolean, hideSpinner: Boolean, loadingLabel: { type: String, default: '正在加载' } })
 const state = computed(() => props.loading ? 'loading' : props.empty ? 'empty' : 'content')
+const feedbackVisible = computed(() => state.value === 'empty' || (state.value === 'loading' && !props.hideSpinner))
 const contentVisible = ref(state.value === 'content')
-watch(state, value => { if (value !== 'content') contentVisible.value = false })
-function finishFeedbackLeave() { if (state.value === 'content') contentVisible.value = true }
+let feedbackMounted = feedbackVisible.value
+watch(feedbackVisible, value => { if (value) feedbackMounted = true }, { flush: 'sync' })
+watch(state, value => {
+  if (value !== 'content') contentVisible.value = false
+  else if (!feedbackMounted) contentVisible.value = true
+})
+function finishFeedbackLeave() {
+  feedbackMounted = false
+  if (state.value === 'content') contentVisible.value = true
+}
 </script>
 <template>
-  <div class="content-state" :aria-busy="loading">
+  <div class="content-state" :aria-busy="loading && !hideSpinner">
     <div class="content-state__content" :class="{ 'is-concealed': !contentVisible }" :inert="!contentVisible" :aria-hidden="!contentVisible"><slot /></div>
     <Transition name="content-feedback" mode="out-in" appear @after-leave="finishFeedbackLeave">
-      <div v-if="state !== 'content'" :key="state" class="content-state__feedback" :class="{ 'is-empty': state === 'empty' }" role="status" :aria-label="state === 'loading' ? loadingLabel : detail ? '暂无详情' : '空空如也'">
+      <div v-if="feedbackVisible" :key="state" class="content-state__feedback" :class="{ 'is-empty': state === 'empty' }" role="status" :aria-label="state === 'loading' ? loadingLabel : detail ? '暂无详情' : '空空如也'">
         <i v-if="state === 'loading'" class="content-state__spinner" aria-hidden="true"></i>
         <template v-else><img :src="detail ? sleepIcon : emptyIcon" alt="" /><p v-if="!detail">空空如也</p><slot name="empty-actions" /></template>
       </div>

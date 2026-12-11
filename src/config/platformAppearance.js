@@ -2,9 +2,16 @@ import registryLogoUrl from '../assets/platforms/registry.webp'
 import contractLogoUrl from '../assets/platforms/contract.webp'
 import projectManagementLogoUrl from '../assets/platforms/project-management.webp'
 import opsPlatformLogoUrl from '../assets/platforms/ops-platform.webp'
+import ideaGardenLogoUrl from '../assets/platforms/idea-garden.webp'
 
 // 与知识沉淀统一入口沿用相同的平台标识和图标资源。
-const PLATFORM_LOGOS = Object.freeze({ registry: registryLogoUrl, 'contract-pheno': contractLogoUrl, 'project-management': projectManagementLogoUrl, 'ops-platform': opsPlatformLogoUrl })
+const PLATFORM_LOGOS = Object.freeze({
+  registry: registryLogoUrl,
+  'contract-pheno': contractLogoUrl,
+  'project-management': projectManagementLogoUrl,
+  'ops-platform': opsPlatformLogoUrl,
+  'idea-garden': ideaGardenLogoUrl,
+})
 export function platformLogoUrl(code) {
   return Object.hasOwn(PLATFORM_LOGOS, code) ? PLATFORM_LOGOS[code] : null
 }

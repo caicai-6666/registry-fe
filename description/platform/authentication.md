@@ -9,11 +9,13 @@
 | 项目 | 约定 |
 | --- | --- |
 | 存储类型 | 同源 `localStorage` |
-| 键名 | `access_token` |
-| 值格式 | 原始 token 字符串，不添加 `Bearer `，不使用 JSON 包装 |
+| 凭据键 | `access_token` |
+| 凭据值 | 原始 token 字符串，不添加 `Bearer `，不使用 JSON 包装 |
 | 请求头 | `Authorization: Bearer <access_token>` |
+| 头像键 | `user_avatar`（仅当前登录用户，可选持久化副本） |
+| 头像值 | JSON：`{"userid":"...","avatar_url":"<32位hex>.webp","data_url":"data:image/...;base64,...","updated_at":毫秒时间戳}` |
 
-上游保存 token 后导航至注册中心目标页面。注册中心每次请求读取最新值，不复制到自己的会话、不写入或清除共享键，也不使用 URL、旧开发配置或旧 `sessionStorage` 作为备用凭据。刷新页面继续读取共享值，不自行推测 token 有效期。上游和注册中心必须协议、域名、端口一致；不同路径共享存储，不同端口或协议不共享。本机不同 Vite 端口直连不构成同源，应通过同一域名网关联调。
+上游保存 token 及用户头像缓存后导航至注册中心目标页面。注册中心每次请求读取最新 `access_token`，不复制到自己的会话、不写入或清除 `access_token` 与 `user_avatar` 共享键，也不使用 URL、旧开发配置或旧 `sessionStorage` 作为备用凭据。刷新页面继续读取共享值，不自行推测 token 有效期。上游和注册中心必须协议、域名、端口一致；不同路径共享存储，不同端口或协议不共享。本机不同 Vite 端口直连不构成同源，应通过同一域名网关联调。
 
 前端不再需要 `REGISTRY_AUTH_MODE`、`REGISTRY_DEVELOPER_ACCESS_TOKEN`、`REGISTRY_DINGTALK_CORP_ID`，构建不注入登录配置，已移除钉钉 SDK。上游及后端需自行保证此 token 能被业务接口接受；注册中心不签发、交换、续期或撤销 token。
 
@@ -21,7 +23,7 @@
 
 入口直接加载业务页面，不调用登录接口或进行身份预检。首屏业务数据、图标与渲染准备期间展示五色竖条动画，同时绘制分子背景；就绪后加载层淡出，工作台淡入。业务失败保留错误与重试，认证或权限失败使用下述回退页。
 
-账户栏并行调用 `GET /knowledge-accumulation/registry/api/auth/me`，成功响应仅包含非空字符串 `userid` 和 `username`，前者为中央用户标识，后者为中央登录查询返回的用户名；不再读取 `name`、部门、头像或权限字段。右上角显示 `username`，无效响应或资料尚未取得时隐藏名称，不回退到旧姓名。此接口并行读取，不作为业务加载的前置条件，也不保存会话；后端确认中央会话并滑动续期，再校验注册中心管理员资格。401 表示登录无效，403 表示不是注册中心管理员，均使用现有回退机制；503 等资料读取失败不阻塞其他业务错误展示。右上角原退出按钮改为“返回知识沉淀”，不会登出统一入口或清除共享凭据。
+账户栏并行调用 `GET /knowledge-accumulation/registry/api/auth/me`，成功响应仅包含非空字符串 `userid` 和 `username`，前者为中央用户标识，后者为中央登录查询返回的用户名；不再读取 `name`、部门、头像或权限字段。右上角账户胶囊展示 `username` 与 [`UserAvatar.vue`](../../src/components/UserAvatar.vue)：后者通过 [`readPersistedUserAvatar`](../../src/services/userAvatarCache.js) 只读读取统一入口写入的 `localStorage['user_avatar']`（按 `userid` 一致性、`avatar_url` 32 位十六进制 `.webp` 格式、`data_url` 不超过 1 MiB 的 `webp` / `png` / `jpeg` / `gif` base64 Data URL 及正有限数值 `updated_at` 校验），并监听 `storage` 与 `focus` 事件同步刷新；缓存缺失、字段异常、存储受限或图片加载失败时回退默认人像 SVG，绝不写入或清除 `user_avatar`。无效 `/auth/me` 响应或资料尚未取得时隐藏整个账户胶囊，不回退到旧姓名；窄屏（`<= 480px`）折叠用户名仅保留头像。此接口并行读取，不作为业务加载的前置条件，也不保存会话；后端确认中央会话并滑动续期，再校验注册中心管理员资格。401 表示登录无效，403 表示不是注册中心管理员，均使用现有回退机制；503 等资料读取失败不阻塞其他业务错误展示。右上角原退出按钮改为“返回知识沉淀”，不会登出统一入口或清除共享凭据。
 
 本人审核历史直接采用后端按 Bearer 身份返回的记录，不依赖已缓存的用户资料过滤，避免资料未就绪时误显示空列表。
 

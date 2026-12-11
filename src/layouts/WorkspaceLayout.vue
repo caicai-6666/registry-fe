@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { createPlatformDirectory, PLATFORM_DIRECTORY_KEY, PLATFORM_REFRESH_KEY } from '../services/platformDirectory.js'
 import { usePersonnelDirectory, PERSONNEL_DIRECTORY_KEY } from '../composables/usePersonnelDirectory.js'
 import ReviewHistoryDialog from '../components/ReviewHistoryDialog.vue'
+import UserAvatar from '../components/UserAvatar.vue'
 import logoUrl from '../assets/logo.webp'
 import mailboxUrl from '../assets/mailbox.webp'
 import { listFeedbacks } from '../services/feedbackApi.js'
@@ -14,7 +15,7 @@ const route = useRoute()
 const personnelDirectory = usePersonnelDirectory(computed(() => ['data-center', 'review-square', 'personnel'].includes(route.name)))
 provide(PERSONNEL_DIRECTORY_KEY, personnelDirectory)
 watch(() => route.name, personnelDirectory.ensureLoaded)
-const userName = ref('')
+const currentUser = ref(null)
 const feedbackUnreadCount = ref(0)
 const feedbackPageContext = computed(() => {
   void route.fullPath
@@ -27,7 +28,9 @@ const identityController = new AbortController()
 onMounted(() => {
   const token = getAccessToken()
   void fetchCurrentUser({ signal: identityController.signal }).then(user => {
-    if (getAccessToken() === token) userName.value = user.username.trim()
+    if (getAccessToken() === token) {
+      currentUser.value = Object.freeze({ userid: user.userid.trim(), username: user.username.trim() })
+    }
   }).catch(() => { /* 用户资料失败不阻塞业务，401/403 由统一入口处理。 */ })
   void listFeedbacks({ limit: 1, offset: 0, signal: identityController.signal }).then(result => {
     if (getAccessToken() === token) feedbackUnreadCount.value = result.unreadCount
@@ -114,7 +117,10 @@ onBeforeUnmount(() => emit('mailbox-change', false))
         </nav>
 
         <div class="workspace__identity">
-          <span v-if="userName" class="workspace__user" :title="userName">{{ userName }}</span>
+          <div v-if="currentUser" class="workspace__account">
+            <span class="workspace__caption" :title="currentUser.username">{{ currentUser.username }}</span>
+            <UserAvatar :user="currentUser" />
+          </div>
           <button
             type="button"
             class="workspace__mailbox"
